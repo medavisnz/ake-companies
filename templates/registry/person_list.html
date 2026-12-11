@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}People – Ake Companies{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>People</h1><div class="muted">Directors, shareholders and corporate holders.</div></div>
+  {% if can_edit_records %}<a class="btn" href="{% url 'person-create' %}">Add a person</a>{% endif %}</div>
+<div class="card"><div class="card-body"><form method="get" class="filters"><div><label for="f-q">Search name</label><input id="f-q" name="q" value="{{ q }}"></div><button class="btn">Search</button></form></div></div>
+<div class="card"><div class="card-body flush"><table>
+  <thead><tr><th>Name</th><th>Kind</th></tr></thead><tbody>
+  {% for p in page %}<tr {% if p.archived_on %}class="ended"{% endif %}><td><a href="{% url 'person-detail' p.pk %}">{{ p }}</a>{% if p.archived_on %} <span class="badge grey">Archived</span>{% endif %}</td><td>{{ p.get_kind_display }}</td></tr>
+  {% empty %}<tr><td colspan="2" class="empty">No people match.</td></tr>{% endfor %}
+</tbody></table>
+{% if page.paginator.num_pages > 1 %}<div class="pager">{% if page.has_previous %}<a href="?q={{ q|urlencode }}&page={{ page.previous_page_number }}">← Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?q={{ q|urlencode }}&page={{ page.next_page_number }}">Next →</a>{% endif %}</div>{% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load ake %}
+{% block title %}{{ person }} – Ake Companies{% endblock %}
+{% block content %}
+<div class="crumb"><a href="{% url 'person-list' %}">People</a> ›</div>
+<div class="page-head"><div><h1>{{ person }}</h1><div>{{ person.get_kind_display }}{% if person.archived_on %} <span class="badge grey">Archived {{ person.archived_on|nzdate }}</span>{% endif %}</div></div>
+  {% if can_edit_records %}<div class="actions"><a class="btn" href="{% url 'person-edit' person.pk %}">Edit</a>{% if not person.archived_on %}<a class="btn secondary" href="{% url 'person-archive' person.pk %}">Archive</a>{% endif %}</div>{% endif %}</div>
+<div class="grid-2">
+  <div class="card"><div class="card-head"><h2>Details</h2></div><div class="card-body"><dl class="details">
+    <dt>Name</dt><dd>{{ person.full_name }}</dd>
+    {% if person.company_number %}<dt>Company number</dt><dd>{{ person.company_number }}</dd>{% endif %}
+    <dt>Email</dt><dd>{{ person.email|default:"–" }}</dd>
+    {% if person.archived_on %}<dt>Archive reason</dt><dd>{{ person.archive_reason }}</dd>{% endif %}
+  </dl></div></div>
+  <div class="card"><div class="card-head"><h2>Restricted personal information</h2></div><div class="card-body">
+    <p class="restricted-note">Visible only to the Administrator, Company secretarial and AML compliance officer roles.</p>
+    <dl class="details">
+      <dt>Date of birth</dt><dd>{{ person.date_of_birth|nzdate }}</dd>
+      <dt>Residential address</dt><dd>{{ person.residential_address|linebreaksbr|default:"–" }}</dd>
+      <dt>Identity details</dt><dd>{{ person.identity_details|linebreaksbr|default:"–" }}</dd>
+    </dl></div></div>
+</div>
+<div class="card"><div class="card-head"><h2>Appointments and holdings</h2></div><div class="card-body flush"><table><tbody>
+  {% for o in appointments %}<tr {% if o.ceased_on %}class="ended"{% endif %}><td><a href="{% url 'company-detail' o.entity.pk %}">{{ o.entity }}</a></td><td>{{ o.get_officer_type_display }}</td><td>{{ o.appointed_on|nzdate }} to {{ o.ceased_on|nzdate }}</td></tr>{% endfor %}
+  {% for h in holdings %}<tr {% if h.end_date %}class="ended"{% endif %}><td><a href="{% url 'company-detail' h.entity.pk %}">{{ h.entity }}</a></td><td>Shareholder ({{ h.share_class.name }})</td><td>{{ h.start_date|nzdate }} to {{ h.end_date|nzdate }}</td></tr>{% endfor %}
+  {% if not appointments and not holdings %}<tr><td class="empty">None recorded.</td></tr>{% endif %}
+</tbody></table></div></div>
+<div class="card"><div class="card-head"><h2>History of restricted fields</h2></div><div class="card-body flush"><table>
+  <thead><tr><th>When</th><th>Who</th><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>
+  {% for h in restricted_history %}<tr><td class="nowrap">{{ h.changed_at|nzdatetime }}</td><td>{{ h.changed_by|default:"System" }}</td><td>{{ h.field_label }}</td><td>{{ h.old_value|default:"(empty)"|linebreaksbr }}</td><td>{{ h.new_value|default:"(empty)"|linebreaksbr }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No changes recorded.</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="card"><div class="card-head"><h2>Audit history</h2></div><div class="card-body flush">{% include "audit/_entries.html" with entries=history %}</div></div>
+{% endblock %}

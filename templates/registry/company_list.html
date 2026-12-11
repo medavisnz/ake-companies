@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load ake %}
+{% block title %}Companies – Ake Companies{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Companies</h1><div class="muted">{{ total }} compan{{ total|pluralize:"y,ies" }}</div></div>
+  {% if can_edit_records %}<a class="btn" href="{% url 'company-create' %}">Add a company</a>{% endif %}
+</div>
+<div class="card"><div class="card-body">
+  <form method="get" class="filters">
+    <div><label for="f-q">Search name, number or NZBN</label><input id="f-q" name="q" value="{{ params.q }}" size="26"></div>
+    <div><label for="f-month">Return month</label><select id="f-month" name="month"><option value="">All</option>{% for value, label in months %}<option value="{{ value }}" {% if params.month == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="f-office">Office</label><select id="f-office" name="office"><option value="">Both</option>{% for value, label in offices %}<option value="{{ value }}" {% if params.office == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="f-role">Role</label><select id="f-role" name="role"><option value="">Any</option>{% for value, label in role_types %}<option value="{{ value }}" {% if params.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}<option value="none" {% if params.role == "none" %}selected{% endif %}>No current role</option></select></div>
+    <div><label for="f-manager">Client manager</label><select id="f-manager" name="manager"><option value="">Anyone</option>{% for m in managers %}<option value="{{ m.pk }}" {% if params.manager == m.pk|stringformat:"s" %}selected{% endif %}>{{ m }}</option>{% endfor %}<option value="none" {% if params.manager == "none" %}selected{% endif %}>Not assigned</option></select></div>
+    <div><label for="f-status">Status</label><select id="f-status" name="status"><option value="">Any</option>{% for value, label in statuses %}<option value="{{ value }}" {% if params.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="f-due">Return</label><select id="f-due" name="due"><option value="">All</option><option value="overdue" {% if params.due == "overdue" %}selected{% endif %}>Overdue only</option></select></div>
+    <div><label for="f-show">Show</label><select id="f-show" name="show"><option value="active">Current</option><option value="archived" {% if params.show == "archived" %}selected{% endif %}>Archived</option><option value="all" {% if params.show == "all" %}selected{% endif %}>Both</option></select></div>
+    {% if params.sort %}<input type="hidden" name="sort" value="{{ params.sort }}">{% endif %}{% if params.dir %}<input type="hidden" name="dir" value="{{ params.dir }}">{% endif %}
+    <div class="actions"><button class="btn">Filter</button><a class="btn secondary" href="{% url 'company-list' %}">Clear</a></div>
+  </form>
+</div></div>
+<div class="card"><div class="card-body flush">
+<table>
+  <thead><tr>
+    {% for key, label in columns %}
+      <th><a href="?{{ sort_query }}{% if sort_query %}&{% endif %}sort={{ key }}{% if sort == key and not descending %}&dir=desc{% endif %}">{{ label }}{% if sort == key %} {{ descending|yesno:"▼,▲" }}{% endif %}</a></th>
+    {% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for row in page %}{% with e=row.entity %}
+    <tr {% if e.is_archived %}class="ended"{% endif %}>
+      <td>{% if row.can_open %}<a href="{% url 'company-detail' e.pk %}">{{ e.name }}</a>{% else %}{{ e.name }}{% endif %}{% if e.is_archived %} <span class="badge grey">Archived</span>{% endif %}</td>
+      <td>{{ e.company_number|default:"–" }}</td>
+      <td>{{ e.nzbn|default:"–" }}</td>
+      <td>{{ e.get_status_display }}</td>
+      <td>{{ e.get_office_display }}</td>
+      <td>{% if e.client_manager %}{{ e.client_manager }}{% else %}<span class="muted">Not assigned</span>{% endif %}</td>
+      <td class="nowrap">{% for r in row.roles %}<span class="badge role">{{ r }}</span> {% empty %}<span class="muted">–</span>{% endfor %}</td>
+      <td class="nowrap">{{ e.get_annual_return_month_display|default:"–" }}{% if e.month_needs_checking %} <span class="badge warn" title="December and January are not expected as annual return months">Check month</span>{% endif %}</td>
+      <td class="nowrap">{% if row.next %}{{ row.next.due|nzdate }}{% if row.next.overdue %} <span class="badge bad">Overdue</span>{% endif %}{% else %}<span class="muted">–</span>{% endif %}</td>
+    </tr>
+  {% endwith %}{% empty %}
+    <tr><td colspan="9" class="empty">No companies match.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if page.paginator.num_pages > 1 %}<div class="pager">
+  {% if page.has_previous %}<a href="?{{ querystring }}&page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?{{ querystring }}&page={{ page.next_page_number }}">Next →</a>{% endif %}
+</div>{% endif %}
+</div></div>
+<p class="small muted">Roles: A = Ake is the registered office · B = Ake files the annual return · C = Ake keeps the registers and minutes.</p>
+{% endblock %}

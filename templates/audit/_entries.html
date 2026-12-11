@@ -1,0 +1,23 @@
+{% load ake %}
+<table>
+  <thead><tr><th>When</th><th>Who</th><th>What</th>{% if show_company %}<th>Company</th>{% endif %}<th>Record</th><th>Before → after</th><th>Reason</th></tr></thead>
+  <tbody>
+  {% for entry in entries %}
+    <tr>
+      <td class="nowrap">{{ entry.at|nzdatetime }}</td>
+      <td>{{ entry.actor_label }}</td>
+      <td><span class="badge">{{ entry.get_action_display }}</span></td>
+      {% if show_company %}<td>{{ entry.entity|default:"–" }}</td>{% endif %}
+      <td>{{ entry.object_label }}</td>
+      <td class="change">
+        {% for field, before, after in entry.changes %}
+          <div><strong>{{ field }}:</strong> {% if before %}<del>{{ before }}</del> → {% endif %}<ins>{{ after|default:"(empty)" }}</ins></div>
+        {% endfor %}
+      </td>
+      <td>{{ entry.reason }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="empty">No entries.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

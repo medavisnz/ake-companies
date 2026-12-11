@@ -64,6 +64,7 @@ class Command(BaseCommand):
         users = self._users()
         created = self._companies(users)
         self._register_snapshots()
+        self._returns_in_progress(users)
         self.stdout.write(self.style.SUCCESS(f"Seed complete. {created} companies added."))
 
     def _users(self):
@@ -144,9 +145,8 @@ class Command(BaseCommand):
                         filing_type=Filing.FilingType.ANNUAL_RETURN,
                         period_year=lodged_year,
                         status=Filing.Status.LODGED,
-                        lodged_at=timezone.make_aware(
-                            datetime.datetime(lodged_year, month, 15, 10, 0)
-                        ),
+                        lodgement_method=Filing.LodgementMethod.MANUAL,
+                        lodged_on=datetime.date(lodged_year, month, 15),
                         mbie_reference=f"TEST-{number}-{lodged_year}",
                         notes="Made-up filing.",
                     ),
@@ -156,6 +156,41 @@ class Command(BaseCommand):
                 entity.archive_reason = "No longer a client (made-up)."
                 end_record(None, entity, entity.archive_reason, action="archive")
         return created
+
+    def _returns_in_progress(self, users):
+        """A made-up fee setting and three returns part-way through, one at each step."""
+        from registry import filings
+        from registry.models import AppSetting
+
+        if not AppSetting.objects.filter(key=AppSetting.ANNUAL_RETURN_FEE).exists():
+            save_new(
+                None,
+                AppSetting(key=AppSetting.ANNUAL_RETURN_FEE, value="12.34"),
+                reason="Made-up fee for testing. Not the real fee.",
+            )
+        cosec, approver = users["cosec"], users["approver"]
+        link = f"https://{DOMAIN}/fyi/made-up-document"
+        # (company, how far through): pack sent / client confirmed / approved
+        for i, step in [(4, 1), (10, 2), (16, 3)]:
+            entity = Entity.objects.filter(company_number=str(9000001 + i)).first()
+            if entity is None or entity.filings.exclude(status=Filing.Status.LODGED).exists():
+                continue
+            year = timezone.localdate().year
+            if filings.open_return(entity, year):
+                continue
+            if not entity.roles.filter(role="B", end_date__isnull=True).exists():
+                save_new(
+                    None,
+                    EntityRole(entity=entity, role="B", start_date=datetime.date(year, 1, 1)),
+                )
+            filing = filings.start_return(cosec, entity, year)
+            filings.set_pack_status(cosec, filing, Filing.PackStatus.SENT)
+            if step >= 2:
+                filings.record_client_confirmation(
+                    cosec, filing, timezone.localdate(), Filing.ConfirmationMethod.EMAIL, link
+                )
+            if step >= 3 and not filings.approval_blockers(filing, approver):
+                filings.approve(approver, filing)
 
     def _register_snapshots(self):
         """Made-up register snapshots, loaded the same way n8n's will arrive.

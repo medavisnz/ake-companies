@@ -225,10 +225,25 @@ def company_detail(request, pk):
             ).prefetch_related("holding__holders"),
             "month_changes": entity.month_changes.select_related("recorded_by"),
             "register": _register_summary(entity),
+            "returns": [f for f in entity.filings.all() if f.filing_type == "annual_return"],
+            "can_start_return": _can_start_return(request.user, entity, today),
             "open_events": entity.events.filter(status="open"),
             "history": AuditLog.objects.filter(entity=entity)[:200],
         },
     )
+
+
+def _can_start_return(user, entity, today):
+    """The year a new return can be started for, or None."""
+    if not access.can_prepare_filings(user):
+        return None
+    upcoming = next_return(entity, entity.last_return_year, today)
+    if upcoming is None:
+        return None
+    started = entity.filings.filter(filing_type="annual_return", period_year=upcoming.year).exclude(
+        status="cancelled"
+    )
+    return None if started.exists() else upcoming.year
 
 
 def _register_summary(entity):

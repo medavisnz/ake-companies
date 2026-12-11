@@ -74,6 +74,15 @@ if IS_PRODUCTION and N8N_SHARED_SECRET and len(N8N_SHARED_SECRET) < 32:
 API_RATE_LIMIT_PER_MINUTE = int(env("API_RATE_LIMIT_PER_MINUTE", "600"))
 API_FAILED_ATTEMPTS_PER_MINUTE = int(env("API_FAILED_ATTEMPTS_PER_MINUTE", "10"))
 
+# --- filing ------------------------------------------------------------------
+# This app never files anything itself. Until the n8n filing workflow exists,
+# "Request filing" refuses and says the filing connection isn't set up.
+# For development only, this switch lets a filing request be made and a made-up
+# result be given, so the steps after it can be tried. Never in production.
+FILING_SIMULATION_ENABLED = env_bool("FILING_SIMULATION_ENABLED", False)
+if IS_PRODUCTION and FILING_SIMULATION_ENABLED:
+    raise ImproperlyConfigured("FILING_SIMULATION_ENABLED must be false in production.")
+
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",

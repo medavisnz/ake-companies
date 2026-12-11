@@ -513,7 +513,13 @@ class IgnoredRegisterCompany(Stamped):
 
 
 class Filing(EntityChild):
-    """An annual return or change filing (stage 3). The database refuses any change once lodged."""
+    """An annual return or change filing (stage 3). The database refuses any change once lodged.
+
+    The steps for an annual return:
+    draft -> awaiting client -> client confirmed -> approved -> lodged.
+    "Approved" needs a named Approver who didn't prepare the filing. The
+    approval lapses if the company's details change afterwards.
+    """
 
     class FilingType(models.TextChoices):
         ANNUAL_RETURN = "annual_return", "Annual return"
@@ -525,11 +531,35 @@ class Filing(EntityChild):
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         AWAITING_CLIENT = "awaiting_client", "Awaiting client confirmation"
-        CONFIRMED = "confirmed", "Client confirmed"
-        APPROVED = "approved", "Approved"
+        CONFIRMED = "confirmed", "Client confirmed – awaiting approval"
+        APPROVED = "approved", "Approved – ready to file"
+        FILING_REQUESTED = "filing_requested", "Filing requested"
         LODGED = "lodged", "Lodged"
-        FAILED = "failed", "Failed"
+        FAILED = "failed", "Filing failed"
         CANCELLED = "cancelled", "Cancelled"
+
+    class PackStatus(models.TextChoices):
+        NOT_STARTED = "not_started", "Not started"
+        PREPARED = "prepared", "Prepared"
+        SENT = "sent", "Sent to client"
+        RETURNED = "returned", "Returned by client"
+
+    class ConfirmationMethod(models.TextChoices):
+        E_SIGN = "e_sign", "E-sign"
+        EMAIL = "email", "Email"
+        PHONE = "phone", "Phone"
+        IN_PERSON = "in_person", "In person"
+
+    class LodgementMethod(models.TextChoices):
+        MANUAL = "manual", "Filed by Ake on the Companies Office website"
+        OUTSIDE_AKE = "outside_ake", "Filed outside Ake"
+        CONNECTION = "connection", "Filed through the filing connection"
+        SIMULATED = "simulated", "Simulated (development only)"
+
+    # Statuses from which nothing more can happen.
+    FINISHED = {Status.LODGED, Status.CANCELLED}
+    # Statuses that carry a current approval.
+    HOLDS_APPROVAL = {Status.APPROVED, Status.FAILED}
 
     entity = models.ForeignKey(Entity, on_delete=models.PROTECT, related_name="filings")
     filing_type = models.CharField(max_length=30, choices=FilingType.choices)
@@ -537,7 +567,23 @@ class Filing(EntityChild):
         null=True, blank=True, help_text="For an annual return: the year it is for."
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
-    client_confirmed_at = models.DateTimeField(null=True, blank=True)
+    prepared_by = models.ForeignKey(
+        USER, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    # Status of the confirmation pack only. Generating the documents is stage 7.
+    pack_status = models.CharField(
+        "confirmation pack", max_length=20, choices=PackStatus.choices, default="not_started"
+    )
+    client_confirmed_on = models.DateField(null=True, blank=True)
+    client_confirmation_method = models.CharField(
+        max_length=20, choices=ConfirmationMethod.choices, blank=True
+    )
+    client_confirmation_link = models.URLField(
+        "client confirmation document link", max_length=500, blank=True
+    )
+    client_confirmed_at = models.DateTimeField(
+        "client confirmation recorded at", null=True, blank=True
+    )
     client_confirmation_recorded_by = models.ForeignKey(
         USER, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -545,16 +591,90 @@ class Filing(EntityChild):
         USER, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     approved_at = models.DateTimeField(null=True, blank=True)
-    lodged_at = models.DateTimeField(null=True, blank=True)
+    # A fingerprint of the company's details at approval, used to tell if they changed since.
+    approved_details_fingerprint = models.CharField(max_length=64, blank=True, editable=False)
+    filing_requested_at = models.DateTimeField(null=True, blank=True)
+    filing_requested_by = models.ForeignKey(
+        USER, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    filing_error = models.TextField("last filing error", blank=True)
+    lodgement_method = models.CharField(max_length=20, choices=LodgementMethod.choices, blank=True)
+    lodged_on = models.DateField(null=True, blank=True)
+    lodged_at = models.DateTimeField("lodged at (exact time, if known)", null=True, blank=True)
+    lodged_by = models.ForeignKey(
+        USER, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    lodged_by_other = models.CharField("lodged by (outside Ake)", max_length=255, blank=True)
+    lodgement_recorded_by = models.ForeignKey(
+        USER, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     mbie_reference = models.CharField("MBIE reference", max_length=100, blank=True)
     fee = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    evidence_link = models.URLField(max_length=500, blank=True)
+    cancelled_on = models.DateField(null=True, blank=True)
+    cancel_reason = models.TextField(blank=True)
     notes = models.TextField(blank=True)
 
     class Meta:
         ordering = ["-period_year", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["entity", "period_year"],
+                condition=Q(filing_type="annual_return") & ~Q(status="cancelled"),
+                name="one_annual_return_per_year",
+            )
+        ]
 
     def __str__(self):
         return f"{self.entity}: {self.get_filing_type_display()} {self.period_year or ''}".strip()
+
+    @property
+    def is_finished(self):
+        return self.status in self.FINISHED
+
+    def lodged_date(self):
+        if self.lodged_on:
+            return self.lodged_on
+        return timezone.localtime(self.lodged_at).date() if self.lodged_at else None
+
+    def lodged_by_label(self):
+        return self.lodged_by_other or (str(self.lodged_by) if self.lodged_by else "")
+
+
+class AnnualReturnReminder(EntityChild):
+    """Whether the Companies Office reminder email arrived for a company's return. A tick."""
+
+    entity = models.ForeignKey(Entity, on_delete=models.PROTECT, related_name="return_reminders")
+    period_year = models.PositiveSmallIntegerField()
+    received = models.BooleanField("Companies Office reminder received", default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["entity", "period_year"], name="one_reminder_per_year")
+        ]
+        verbose_name = "annual return reminder"
+
+    def __str__(self):
+        return f"{self.entity}: Companies Office reminder {self.period_year}"
+
+
+class AppSetting(Stamped):
+    """A setting an Administrator can change on screen, so it isn't a number in the code."""
+
+    ANNUAL_RETURN_FEE = "annual_return_fee"
+    LABELS = {ANNUAL_RETURN_FEE: "Annual return filing fee"}
+
+    key = models.CharField(max_length=60, unique=True)
+    value = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = "setting"
+
+    def __str__(self):
+        return self.LABELS.get(self.key, self.key)
+
+    def audit_entity(self):
+        return None
 
 
 class DeadlineRule(Stamped):

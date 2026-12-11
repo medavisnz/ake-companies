@@ -10,6 +10,13 @@ ACTIONS = [
     ("role_granted", "Role given"),
     ("role_ended", "Role removed"),
     ("register_accepted", "Register value accepted"),
+    ("client_confirmed", "Client confirmation recorded"),
+    ("approved", "Approved"),
+    ("approval_lapsed", "Approval lapsed"),
+    ("filing_requested", "Filing requested"),
+    ("filing_failed", "Filing failed"),
+    ("lodged", "Lodged"),
+    ("cancelled", "Cancelled"),
 ]
 
 

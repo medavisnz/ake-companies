@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Settings – Ake Companies{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Settings</h1></div>
+<div class="card"><div class="card-body">
+  <form method="post" novalidate>{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="form-row">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="muted small">(optional)</span>{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+      {{ field.errors }}
+    </div>{% endfor %}
+    <div class="actions"><button class="btn">Save</button></div>
+  </form>
+</div></div>
+<div class="card">
+  <div class="card-head"><h2>History of changes</h2></div>
+  <div class="card-body flush">{% include "audit/_entries.html" with entries=history %}</div>
+</div>
+{% endblock %}

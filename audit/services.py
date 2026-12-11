@@ -15,7 +15,8 @@ from .models import AuditLog
 
 SYSTEM_LABEL = "System"
 # "entity" is left out because every entry already records its company.
-SKIP_FIELDS = {"id", "created_at", "updated_at", "entity"}
+# "approved_details_fingerprint" is an internal check value, not something a person reads.
+SKIP_FIELDS = {"id", "created_at", "updated_at", "entity", "approved_details_fingerprint"}
 
 
 def _display(obj, field):
@@ -66,7 +67,7 @@ def _entity_of(obj):
 
 def record(actor, action, obj, before, after, reason="", restricted=(), entity=None):
     """Write one audit entry. `before` and `after` must not hold restricted information."""
-    return AuditLog.objects.create(
+    entry = AuditLog.objects.create(
         actor=actor,
         actor_label=str(actor) if actor else SYSTEM_LABEL,
         action=action,
@@ -79,6 +80,11 @@ def record(actor, action, obj, before, after, reason="", restricted=(), entity=N
         restricted_fields_changed=list(restricted),
         reason=reason,
     )
+    # An approval to file lapses if the company's details change afterwards.
+    from registry.filings import after_audited_change
+
+    after_audited_change(entry, obj)
+    return entry
 
 
 def _restricted_labels(obj, names):

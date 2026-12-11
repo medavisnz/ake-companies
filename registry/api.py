@@ -111,3 +111,56 @@ def ingest_register_snapshot(request, payload):
         matched_company=snapshot.entity_id is not None,
         fields_not_understood=snapshot.not_understood,
     )
+
+
+@n8n_endpoint
+def filing_result(request, payload):
+    """POST /api/filing-result - what the filing workflow reports back for one filing.
+
+    Body: {"filing_id": 12, "outcome": "lodged", "mbie_reference": "...", "fee": "12.34",
+    "lodged_at": "2026-12-10T02:30:00Z"}  or  {"filing_id": 12, "outcome": "failed",
+    "error": "..."}. Accepted only for a filing whose filing was requested.
+    """
+    from decimal import Decimal, InvalidOperation
+
+    from django.utils.dateparse import parse_datetime
+
+    from . import filings
+    from .models import Filing
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("filing_id"), int):
+        return _reply(request, 400, error_code="rejected", error="filing_id is required.")
+    filing = Filing.objects.filter(pk=payload["filing_id"]).first()
+    if filing is None:
+        return _reply(request, 404, error_code="not_found", error="No such filing.")
+    outcome = payload.get("outcome")
+    reference = payload.get("mbie_reference") or ""
+    if (
+        filing.status == Filing.Status.LODGED
+        and outcome == "lodged"
+        and reference
+        and reference == filing.mbie_reference
+    ):
+        return _reply(request, 200, status="already_recorded")
+    fee, lodged_at = None, None
+    try:
+        if payload.get("fee") not in (None, ""):
+            fee = Decimal(str(payload["fee"])).quantize(Decimal("0.01"))
+        if payload.get("lodged_at"):
+            lodged_at = parse_datetime(str(payload["lodged_at"]))
+            if lodged_at is None:
+                raise ValueError
+    except (InvalidOperation, ValueError):
+        return _reply(request, 400, error_code="rejected", error="fee or lodged_at is not valid.")
+    try:
+        filings.apply_filing_result(
+            filing,
+            outcome=outcome,
+            reference=str(reference),
+            fee=fee,
+            lodged_at=lodged_at,
+            error=str(payload.get("error") or ""),
+        )
+    except filings.FilingRuleError as problem:
+        return _reply(request, 409, error_code="not_expected", error=str(problem))
+    return _reply(request, 200, status="recorded")

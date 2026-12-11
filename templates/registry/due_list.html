@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load ake %}
+{% block title %}Annual returns due – Ake Companies{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Annual returns due in {{ month_name }} {{ year }}</h1>
+    <div class="muted small">{{ counts.due }} due · {{ counts.lodged }} lodged · {{ counts.reminders }} Companies Office reminder{{ counts.reminders|pluralize }} received{% if counts.escalate %} · <span class="badge bad">{{ counts.escalate }} not filed by the 20th</span>{% endif %}</div></div>
+  <div class="actions">
+    <a class="btn secondary small" href="?year={{ previous.year }}&month={{ previous.month }}{% if only_b %}&role=B{% endif %}">← {{ previous|date:"F Y" }}</a>
+    <a class="btn secondary small" href="?year={{ following.year }}&month={{ following.month }}{% if only_b %}&role=B{% endif %}">{{ following|date:"F Y" }} →</a>
+  </div>
+</div>
+<form class="filters" method="get">
+  <div><label for="f-month">Month</label><select id="f-month" name="month">{% for number, name in months %}<option value="{{ number }}" {% if number == month %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+  <div><label for="f-year">Year</label><select id="f-year" name="year">{% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+  <div><label for="f-role">Companies</label><select id="f-role" name="role"><option value="">All</option><option value="B" {% if only_b %}selected{% endif %}>Ake files the return (role B)</option></select></div>
+  <div><button class="btn">Show</button></div>
+</form>
+<p class="small muted">Reconcile this list against the Companies Office reminder emails and tick each one received. Anything not lodged by the 20th ({{ escalation_day|nzdate }}) is flagged for escalation to the client manager and a director.</p>
+
+<div class="card"><div class="card-body flush"><table>
+  <thead><tr><th>Company</th><th>Client manager</th><th>Roles</th><th>Due</th><th>CO reminder received</th><th>Pack</th><th>Return</th><th></th></tr></thead><tbody>
+  {% for row in rows %}<tr>
+    <td>{% if row.can_open %}<a href="{% url 'company-detail' row.entity.pk %}">{{ row.entity.name }}</a>{% else %}{{ row.entity.name }}{% endif %}</td>
+    <td>{{ row.entity.client_manager|default:"Not assigned" }}</td>
+    <td>{% for r in row.roles %}<span class="badge role">{{ r }}</span> {% empty %}<span class="muted">–</span>{% endfor %}</td>
+    <td class="nowrap">{{ row.due|nzdate }}</td>
+    <td>{% if can_prepare %}<form method="post" action="{% url 'reminder-toggle' row.entity.pk %}">{% csrf_token %}<input type="hidden" name="year" value="{{ row.year }}"><input type="hidden" name="back" value="{{ request.get_full_path }}"><input type="hidden" name="received" value="{% if row.reminder %}0{% else %}1{% endif %}"><button class="btn secondary small" title="Click to change">{% if row.reminder %}☑ Received{% else %}☐ Not yet{% endif %}</button></form>{% else %}{% if row.reminder %}☑ Received{% else %}☐ Not yet{% endif %}{% endif %}</td>
+    <td>{% if row.filing %}{{ row.filing.get_pack_status_display }}{% else %}<span class="muted">–</span>{% endif %}</td>
+    <td>{% if row.lodged %}<span class="badge ok">Lodged {{ row.filing.lodged_date|nzdate }}</span>{% elif row.filing %}{{ row.filing.get_status_display }}{% else %}<span class="muted">Not started</span>{% endif %}
+      {% if row.escalate %}<div><span class="badge bad">Not filed by the 20th</span></div>{% endif %}
+      {% if row.overdue %}<div><span class="badge bad">Overdue</span></div>{% endif %}
+      {% if row.register_filed %}<div class="small">The register shows a return filed {{ row.register_filed|nzdate }}. Record it.</div>{% endif %}</td>
+    <td class="actions">{% if row.filing and row.can_open %}<a class="btn secondary small" href="{% url 'filing-detail' row.filing.pk %}">Open</a>{% elif can_prepare and not row.filing %}<form method="post" action="{% url 'return-start' row.entity.pk %}">{% csrf_token %}<input type="hidden" name="year" value="{{ row.year }}"><button class="btn secondary small">Start return</button></form>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="8" class="empty">No annual returns are due in {{ month_name }} {{ year }}.</td></tr>{% endfor %}
+</tbody></table></div></div>
+
+<div class="card">
+  <div class="card-head"><h2>Still not lodged from earlier months</h2></div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Company</th><th>Client manager</th><th>Roles</th><th>Return</th><th>Was due</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for row in earlier %}<tr>
+      <td>{% if row.can_open %}<a href="{% url 'company-detail' row.entity.pk %}">{{ row.entity.name }}</a>{% else %}{{ row.entity.name }}{% endif %}</td>
+      <td>{{ row.entity.client_manager|default:"Not assigned" }}</td>
+      <td>{% for r in row.roles %}<span class="badge role">{{ r }}</span> {% empty %}<span class="muted">–</span>{% endfor %}</td>
+      <td>{{ row.year }}{% if row.outstanding > 1 %} <span class="small muted">({{ row.outstanding }} outstanding)</span>{% endif %}</td>
+      <td class="nowrap">{{ row.due|nzdate }} <span class="badge bad">Overdue</span></td>
+      <td>{% if row.filing %}{{ row.filing.get_status_display }}{% else %}<span class="muted">Not started</span>{% endif %}{% if row.register_filed %}<div class="small">The register shows a return filed {{ row.register_filed|nzdate }}. Record it.</div>{% endif %}</td>
+      <td class="actions">{% if row.filing and row.can_open %}<a class="btn secondary small" href="{% url 'filing-detail' row.filing.pk %}">Open</a>{% elif can_prepare and not row.filing %}<form method="post" action="{% url 'return-start' row.entity.pk %}">{% csrf_token %}<input type="hidden" name="year" value="{{ row.year }}"><button class="btn secondary small">Start return</button></form>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="7" class="empty">Nothing outstanding from earlier months.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

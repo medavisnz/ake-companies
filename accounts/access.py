@@ -78,3 +78,32 @@ def can_view_register_overview(user):
     """Everyone who can open at least some company pages. Each sees only those companies."""
     roles = roles_of(user)
     return bool(roles & (ALL_COMPANY_PAGE_ROLES | {Role.CLIENT_MANAGER}))
+
+
+# --- annual returns (stage 3) ---------------------------------------------------
+
+
+def can_view_due_list(user):
+    """Every role sees the due list. Company links work only where the person can open the page."""
+    return has_any_role(user)
+
+
+def can_prepare_filings(user):
+    """Start a return, track the pack, record a lodgement, ask for filing."""
+    return can_edit_records(user)
+
+
+def can_record_client_confirmation(user, entity):
+    """Administrator, Company secretarial, or the company's own client manager."""
+    if can_edit_records(user):
+        return True
+    return Role.CLIENT_MANAGER in roles_of(user) and entity.client_manager_id == user.pk
+
+
+def can_approve_filings(user):
+    """The Approver role only during the pilot. Holding Administrator is not enough."""
+    return Role.APPROVER in roles_of(user)
+
+
+def can_change_settings(user):
+    return Role.ADMINISTRATOR in roles_of(user)

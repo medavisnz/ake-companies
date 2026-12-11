@@ -27,6 +27,7 @@ def standard_settings(settings):
     settings.FIRST_ADMIN_EMAIL = ""
     settings.CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES = False
     settings.N8N_SHARED_SECRET = TEST_SECRET
+    settings.FILING_SIMULATION_ENABLED = False
     settings.API_RATE_LIMIT_PER_MINUTE = 600
     settings.API_FAILED_ATTEMPTS_PER_MINUTE = 10
     cache.clear()

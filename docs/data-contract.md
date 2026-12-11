@@ -66,3 +66,10 @@ A change between two snapshots that Ake's records don't explain opens an event f
 ## Filing hand-off (stage 3, for information)
 
 After a named approval is recorded, the app will ask n8n to file. The app sends the filing's ID and nothing personal; n8n reads what it needs, files, and posts the result back (MBIE reference, fee, time, or the error). In this repository that call is a stub until the n8n side exists.
+
+**As built (stage 3):**
+
+- The request side is a stub. "Request filing" refuses with "the filing connection isn't set up" unless the development-only simulation is switched on, and even then nothing is sent anywhere.
+- Results: `POST /api/filing-result`, same `X-Ake-Secret` header and rate limits as the snapshot endpoint. Body `{"filing_id": 12, "outcome": "lodged", "mbie_reference": "...", "fee": "0.00", "lodged_at": "<ISO 8601>"}` or `{"filing_id": 12, "outcome": "failed", "error": "..."}`.
+- Replies: `200` recorded (or already recorded, when the same lodged result is sent twice), `400` body not understood, `404` no such filing, `409` no filing request is waiting on that filing.
+- Still to design with the n8n work: how n8n reads what it needs for a filing ID, and how the request is sent.

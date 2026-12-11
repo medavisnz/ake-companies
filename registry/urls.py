@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import api, register_views, views
+from . import api, filing_views, register_views, views
 
 urlpatterns = [
     path("", views.company_list, name="company-list"),
@@ -47,6 +47,34 @@ urlpatterns = [
         name="unmatched-ignore",
     ),
     path("register/ignored/<int:ignored_pk>/stop/", register_views.ignored_end, name="ignored-end"),
+    path("annual-returns/", filing_views.due_list, name="due-list"),
+    path(
+        "companies/<int:pk>/annual-return/reminder/",
+        filing_views.reminder_toggle,
+        name="reminder-toggle",
+    ),
+    path("companies/<int:pk>/annual-return/start/", filing_views.return_start, name="return-start"),
+    path("filings/<int:pk>/", filing_views.filing_detail, name="filing-detail"),
+    path("filings/<int:pk>/pack/", filing_views.filing_pack, name="filing-pack"),
+    path(
+        "filings/<int:pk>/client-confirmation/", filing_views.filing_confirm, name="filing-confirm"
+    ),
+    path("filings/<int:pk>/approve/", filing_views.filing_approve, name="filing-approve"),
+    path(
+        "filings/<int:pk>/lodged-manually/",
+        filing_views.filing_lodge_manual,
+        name="filing-lodge-manual",
+    ),
+    path(
+        "filings/<int:pk>/filed-outside-ake/",
+        filing_views.filing_lodged_outside,
+        name="filing-lodged-outside",
+    ),
+    path("filings/<int:pk>/request-filing/", filing_views.filing_request, name="filing-request"),
+    path("filings/<int:pk>/simulate/", filing_views.filing_simulate, name="filing-simulate"),
+    path("filings/<int:pk>/cancel/", filing_views.filing_cancel, name="filing-cancel"),
+    path("settings/", filing_views.app_settings, name="app-settings"),
+    path("api/filing-result", api.filing_result, name="api-filing-result"),
     path(
         "api/ingest/register-snapshot",
         api.ingest_register_snapshot,

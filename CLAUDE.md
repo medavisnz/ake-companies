@@ -2,7 +2,7 @@
 
 Internal company secretarial tool for **Ake Chartered Accountants** (Whakatāne and Pukekohe, New Zealand). It replaces CAS 360, which Ake stopped using on 11 December 2026. It tracks the companies Ake acts for, keeps statutory records to the standard the Companies Act 1993 requires of a registered office, and runs the annual return cycle with a named approval before anything is filed.
 
-**Owner:** Matt Davis (Director). Matt is a Chartered Accountant, not a developer. **Status:** stage 1 (foundation) reviewed and approved. Stage 2 (register sync) built, waiting for Matt's review. See `README.md` to run it; `docs/before-go-live.md` lists what must be done before real data goes in.
+**Owner:** Matt Davis (Director). Matt is a Chartered Accountant, not a developer. **Status:** stage 1 (foundation) reviewed and approved. Stages 2 (register sync) and 3 (annual returns) built, waiting for Matt's review. Stage 4 has not been started. See `README.md` to run it; `docs/before-go-live.md` lists what must be done before real data goes in.
 
 ## Read these first
 

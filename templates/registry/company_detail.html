@@ -40,6 +40,10 @@
         <dt>Next return due</dt><dd>{% if next %}{{ next.due|nzdate }} ({{ next.year }} return){% if next.overdue %} <span class="badge bad">Overdue</span>{% if next.outstanding > 1 %} <span class="small muted">{{ next.outstanding }} returns outstanding</span>{% endif %}{% endif %}{% else %}–{% endif %}</dd>
         <dt>Last return lodged</dt><dd>{{ entity.last_return_year|default:"None recorded" }}</dd>
       </dl>
+      {% if can_start_return %}<form method="post" action="{% url 'return-start' entity.pk %}" style="margin:.4rem 0 .8rem">{% csrf_token %}<input type="hidden" name="year" value="{{ can_start_return }}"><button class="btn secondary small">Start the {{ can_start_return }} return</button></form>{% endif %}
+      {% if returns %}<table class="small" style="margin-bottom:.8rem"><thead><tr><th>Return</th><th>Status</th><th>Lodged</th><th>Reference</th></tr></thead><tbody>{% for f in returns %}
+        <tr><td><a href="{% url 'filing-detail' f.pk %}">{{ f.period_year }}</a></td><td>{{ f.get_status_display }}</td><td>{{ f.lodged_date|nzdate }}</td><td>{{ f.mbie_reference|default:"–" }}</td></tr>
+      {% endfor %}</tbody></table>{% endif %}
       {% if entity.month_needs_checking %}<p class="small muted">December and January aren't expected as annual return months. Please check this against the register.</p>{% endif %}
       {% if month_changes %}<p class="small" style="margin-bottom:.3rem"><strong>History of the return month</strong></p>
       <table class="small"><tbody>{% for c in month_changes %}

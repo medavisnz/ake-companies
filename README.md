@@ -2,7 +2,7 @@
 
 Ake Chartered Accountants' internal company secretarial tool. Private repository.
 
-**Status:** stages 1 (foundation) and 2 (register sync) are built. It runs on a laptop with made-up companies. The app never calls the Companies Register: it receives register snapshots that n8n posts to it. Nothing here files anything or holds real data.
+**Status:** stages 1 (foundation), 2 (register sync) and 3 (annual returns) are built. It runs on a laptop with made-up companies. The app never calls the Companies Register: it receives register snapshots that n8n posts to it. Nothing here files anything, pays a fee or holds real data: returns are filed by hand on the Companies Office website and recorded here.
 
 - **Rules and background for anyone working on this:** `CLAUDE.md`
 - **Design:** `docs/`
@@ -47,7 +47,7 @@ You need two free programs. Both are one-off installs.
    | Test Administrator | Everything, including **Users and roles** |
    | Test Company Secretarial | Add and edit companies, people, shareholdings |
    | Test Client Manager (Whakatāne / KREA) | Sees the whole list, opens only their own companies |
-   | Test Approver | Can look, can't edit (approving comes in stage 3) |
+   | Test Approver | Can look, can't edit. Approves annual returns that someone else prepared |
    | Test AML Officer | Can look, including restricted personal information |
    | Test Read-only | The company list only |
    | Test No Role Yet | Sees a "waiting for access" page and nothing else |
@@ -109,6 +109,50 @@ It replies `"status": "stored"`. Open **Kōwhai Test Holdings Limited** → **Op
 - Header `X-Ake-Secret` must carry the value of the app's `N8N_SHARED_SECRET` setting. Without it the reply is `401`. If the app has no secret set, every request gets `503`.
 - Replies: `201` stored, `200` already stored (same NZBN and `checked_at`), `400` can't be stored (the reply says which field), `429` slow down (default limit 600 requests a minute from one address; ten wrong secrets in a minute locks that address out for the rest of the minute).
 - The app logs the time, address and outcome of each call. It never logs the body or the secret.
+
+## Annual returns (stage 3)
+
+**Annual returns** (top menu) is the monthly due list. Every role can see it.
+
+- Pick a month. It lists each company due that month with its roles, due date, confirmation pack status and return status.
+- **CO reminder received** is a tick box per company, for reconciling the list against the Companies Office reminder emails.
+- Anything not lodged by the **20th** of the month is flagged "Not filed by the 20th" (the point at which it escalates to the client manager and a director). After month end it also shows Overdue.
+- **Still not lodged from earlier months** sits underneath, so nothing drops out of sight when the month rolls over.
+
+Each return has its own page with four steps:
+
+| Step | Who | What is recorded |
+|---|---|---|
+| 1. Prepare | Administrator, Company secretarial | Who prepared it; the confirmation pack's status (status only – documents come in stage 7) |
+| 2. Client confirmation | Administrator, Company secretarial, or the company's own client manager | Date, method (e-sign, email, phone, in person), who recorded it, link to the document |
+| 3. Named approval | **Approver role only** (pilot rule) | Who approved and when |
+| 4. Lodgement | Administrator, Company secretarial | Date, reference, who lodged, fee, link to the evidence |
+
+The rules the app enforces (each has tests):
+
+- The approver **can't be the person who prepared** the filing.
+- **No approval while the company has an unresolved register mismatch.** Saying "our record is right" doesn't clear it; the register has to agree.
+- **An approval lapses if the company's details change afterwards** (name, numbers, status, return month, addresses, directors, a director's residential address, shareholdings). The filing goes back to "awaiting approval" and the audit log says why.
+- **Record as lodged manually** is for a return Ake filed by hand on the Companies Office website. It needs the named approval first.
+- **Record as filed outside Ake** is for a return someone else filed. It needs no Ake approval, but says who filed it.
+- **A lodged filing can't be changed**, by anyone. The database itself refuses.
+- **Request filing is a stub.** It refuses and says the filing connection isn't set up. On a laptop only (`FILING_SIMULATION_ENABLED=true`, which the app refuses to start with in production) it can be given a made-up result so the later steps can be tried. This app never files anything.
+- The **filing fee** is a setting an Administrator changes under **Settings** (with a reason, audited). No fee is built into the code. The made-up data sets it to $12.34, which is not the real fee.
+
+### Try it
+
+The made-up data has three 2026 returns part-way through: one awaiting client confirmation, one awaiting approval, one approved. Open **Annual returns**, choose **August 2026**, and work from there. To see the whole cycle:
+
+1. As **Test Company Secretarial**: open a company → **Start the … return** → set the pack to **Sent to client** → **Record client confirmation**.
+2. As **Test Approver**: open the same return → **Approve this filing**.
+3. As **Test Company Secretarial**: **Record as lodged manually**. Try to change it afterwards: you can't.
+4. To see an approval lapse: approve a return, then edit the company's name. The return goes back to awaiting approval.
+
+### For whoever builds the n8n filing workflow
+
+- Results come back to `POST /api/filing-result`, protected exactly like the snapshot endpoint (`X-Ake-Secret` header, same rate limits, nothing from the body logged).
+- Body: `{"filing_id": 12, "outcome": "lodged", "mbie_reference": "...", "fee": "0.00", "lodged_at": "2026-12-10T02:30:00Z"}` or `{"filing_id": 12, "outcome": "failed", "error": "..."}`.
+- A result is accepted only for a filing whose filing was requested (`409` otherwise). Until the request side is connected, that can only happen in the laptop simulation.
 
 ### How "next return due" works
 

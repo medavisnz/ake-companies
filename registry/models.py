@@ -432,7 +432,22 @@ class Address(EntityChild):
 
 
 class RegisterSnapshot(models.Model):
-    """What the Companies Register said at each sync (stage 2). Append-only."""
+    """What the Companies Register said at each sync (stage 2). Append-only.
+
+    n8n posts these; the app never calls the register itself. `raw` keeps the
+    JSON exactly as received, so nothing is lost when the shape grows. The
+    other columns are the parts the app understands today. `supplied` lists
+    which of them were actually in the JSON: a missing field means "not
+    supplied", never "empty on the register".
+
+    `entity` is the company matched by NZBN when the snapshot arrived. Because
+    this table is never updated, screens find a company's snapshots by NZBN,
+    so a snapshot that arrived before its company was added still shows up.
+
+    `raw` is never shown on a screen. When later versions of the snapshot carry
+    director residential addresses, they will sit in `raw` only until a
+    restricted place is built for them.
+    """
 
     entity = models.ForeignKey(
         Entity, on_delete=models.PROTECT, null=True, blank=True, related_name="register_snapshots"
@@ -441,6 +456,19 @@ class RegisterSnapshot(models.Model):
     checked_at = models.DateTimeField()
     raw = models.JSONField()
     received_at = models.DateTimeField(default=timezone.now)
+    company_number = models.CharField(max_length=20, blank=True)
+    legal_name = models.CharField(max_length=255, blank=True)
+    entity_status = models.CharField(max_length=60, blank=True)
+    registration_date = models.DateField(null=True, blank=True)
+    registered_address = models.TextField(blank=True)
+    annual_return_month = models.PositiveSmallIntegerField(null=True, blank=True)
+    annual_return_last_filed = models.DateField(null=True, blank=True)
+    directors_count = models.PositiveIntegerField(null=True, blank=True)
+    shareholders_count = models.PositiveIntegerField(null=True, blank=True)
+    total_shares = models.PositiveBigIntegerField(null=True, blank=True)
+    companies_office_url = models.URLField(max_length=500, blank=True)
+    supplied = models.JSONField(default=list)
+    not_understood = models.JSONField(default=list)
 
     class Meta:
         ordering = ["-checked_at"]
@@ -450,6 +478,38 @@ class RegisterSnapshot(models.Model):
 
     def __str__(self):
         return f"Register snapshot {self.nzbn} at {self.checked_at:%d/%m/%Y %H:%M}"
+
+
+class IgnoredRegisterCompany(Stamped):
+    """A register snapshot's company that Ake has decided not to track, and why.
+
+    Snapshots for the NZBN are still stored. Ending this record puts the
+    company back on the unmatched list.
+    """
+
+    nzbn = models.CharField("NZBN", max_length=13)
+    legal_name = models.CharField(max_length=255, blank=True)
+    reason = models.TextField()
+    ignored_on = models.DateField(default=timezone.localdate)
+    ignored_by = models.ForeignKey(USER, on_delete=models.PROTECT, null=True, blank=True)
+    ended_on = models.DateField(null=True, blank=True)
+    end_reason = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["legal_name", "nzbn"]
+        verbose_name = "ignored register company"
+        verbose_name_plural = "ignored register companies"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["nzbn"], condition=Q(ended_on__isnull=True), name="unique_active_ignore"
+            )
+        ]
+
+    def __str__(self):
+        return f"Ignored register company {self.legal_name or self.nzbn}"
+
+    def audit_entity(self):
+        return None
 
 
 class Filing(EntityChild):
@@ -510,7 +570,20 @@ class DeadlineRule(Stamped):
 
 
 class Event(EntityChild):
-    """A change event for a company (stages 2 and 7). MINIMAL."""
+    """A change event for a company (stages 2 and 7). MINIMAL.
+
+    Stage 2 opens two kinds:
+    * "register_change": the register changed between two snapshots and Ake's
+      records don't explain it. Someone needs to look.
+    * "register_correction": Ake's record is right and the register needs correcting.
+    """
+
+    REGISTER_CHANGE = "register_change"
+    REGISTER_CORRECTION = "register_correction"
+    TYPE_LABELS = {
+        REGISTER_CHANGE: "Register changed – not explained by Ake's records",
+        REGISTER_CORRECTION: "Register needs correcting",
+    }
 
     class Status(models.TextChoices):
         OPEN = "open", "Open"
@@ -518,6 +591,8 @@ class Event(EntityChild):
 
     entity = models.ForeignKey(Entity, on_delete=models.PROTECT, related_name="events")
     event_type = models.CharField(max_length=60)
+    # Which compared field the event is about, for register events.
+    field_key = models.CharField(max_length=60, blank=True)
     event_date = models.DateField()
     description = models.TextField(blank=True)
     source = models.CharField(max_length=60, blank=True)
@@ -525,8 +600,18 @@ class Event(EntityChild):
     closed_on = models.DateField(null=True, blank=True)
     close_reason = models.TextField(blank=True)
 
+    class Meta:
+        ordering = ["status", "-event_date", "-id"]
+
     def __str__(self):
-        return f"{self.entity}: {self.event_type}"
+        return f"{self.entity}: {self.type_label()}"
+
+    def type_label(self):
+        return self.TYPE_LABELS.get(self.event_type, self.event_type.replace("_", " ").capitalize())
+
+    @property
+    def is_open(self):
+        return self.status == self.Status.OPEN
 
 
 class Deadline(Stamped):

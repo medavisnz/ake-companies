@@ -15,6 +15,7 @@
       <nav class="nav">
         {% if user.is_authenticated %}
           <a href="{% url 'company-list' %}">Companies</a>
+          {% if can_view_register_overview %}<a href="{% url 'register-overview' %}">Register check</a>{% endif %}
           {% if can_see_restricted_info %}<a href="{% url 'person-list' %}">People</a>{% endif %}
           {% if can_view_audit_log %}<a href="{% url 'audit-log' %}">Audit log</a>{% endif %}
           {% if can_manage_users %}<a href="{% url 'user-list' %}">Users and roles</a>{% endif %}

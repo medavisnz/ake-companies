@@ -5,7 +5,15 @@ from django.shortcuts import render
 from . import access
 
 # Pages that work without being signed in.
-OPEN_PREFIXES = ("/sign-in/", "/oidc/", "/" + settings.STATIC_URL.strip("/") + "/", "/healthz")
+# "/api/" is for n8n, which has no sign-in. Every view under it must check the
+# shared secret itself (see registry/api.py); a test checks that they do.
+OPEN_PREFIXES = (
+    "/sign-in/",
+    "/oidc/",
+    "/" + settings.STATIC_URL.strip("/") + "/",
+    "/healthz",
+    "/api/",
+)
 # Pages a signed-in person with no role can still use.
 NO_ROLE_PREFIXES = OPEN_PREFIXES + ("/sign-out/",)
 

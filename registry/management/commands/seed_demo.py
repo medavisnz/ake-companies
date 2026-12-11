@@ -14,6 +14,7 @@ from django.utils import timezone
 from accounts.models import Role, User
 from accounts.services import grant_role
 from audit.services import end_record, record, save_new
+from registry import register
 from registry.models import (
     Address,
     AnnualReturnMonthChange,
@@ -62,6 +63,7 @@ class Command(BaseCommand):
             raise CommandError("The seed command doesn't run in production.")
         users = self._users()
         created = self._companies(users)
+        self._register_snapshots()
         self.stdout.write(self.style.SUCCESS(f"Seed complete. {created} companies added."))
 
     def _users(self):
@@ -155,6 +157,48 @@ class Command(BaseCommand):
                 end_record(None, entity, entity.archive_reason, action="archive")
         return created
 
+    def _register_snapshots(self):
+        """Made-up register snapshots, loaded the same way n8n's will arrive.
+
+        Most agree with the company's record. A few differ on purpose so the
+        Passed/Mismatch view, change events and the unmatched list have
+        something to show. One company gets none ("never checked").
+        """
+        first = datetime.datetime(2026, 12, 2, 2, 30, tzinfo=datetime.UTC)
+        second = datetime.datetime(2026, 12, 9, 2, 30, tzinfo=datetime.UTC)
+        for i in range(len(NAMES)):
+            entity = Entity.objects.filter(company_number=str(9000001 + i)).first()
+            if entity is None or i in (11, 19):
+                continue
+            agreed = snapshot_from_record(entity, first)
+            latest = snapshot_from_record(entity, second)
+            if i == 2:  # the register shows a different registered office
+                latest["registered_address"] = "99 Different Street, Testville, 0000"
+            if i == 5:  # a different return month and name, already there at the first check
+                for payload in (agreed, latest):
+                    payload["annual_return_month"] = "October"
+                    payload["legal_name"] = entity.name.upper().replace("LIMITED", "(2020) LIMITED")
+            if i == 8:  # a director added on the register that Ake's record doesn't explain
+                latest["directors_count"] += 1
+            register.ingest(agreed)
+            register.ingest(latest)
+        for n, name in enumerate(["RĀTĀ TEST UNKNOWN LIMITED", "MIRO TEST UNLINKED LIMITED"]):
+            register.ingest(
+                {
+                    "nzbn": f"94290000999{n:02d}",
+                    "company_number": str(9900001 + n),
+                    "legal_name": name,
+                    "entity_status": "Registered",
+                    "registration_date": "2019-06-01",
+                    "registered_address": "5 Nowhere Road, Testville, 0000",
+                    "annual_return_month": "June",
+                    "directors_count": 1,
+                    "shareholders_count": 1,
+                    "total_shares": 100,
+                    "checked_at": second.isoformat(),
+                }
+            )
+
     def _addresses(self, entity, start, is_ake):
         own = f"{entity.pk} Example Road\nTestville 0000"
         for address_type in Address.AddressType.values:
@@ -208,3 +252,43 @@ class Command(BaseCommand):
                     transaction_date=start,
                 ),
             )
+
+
+def snapshot_from_record(entity, checked_at):
+    """A made-up register snapshot that agrees with the company's own record."""
+    today = timezone.localdate()
+    registered = entity.addresses.filter(
+        address_type=Address.AddressType.REGISTERED_OFFICE, effective_to__isnull=True
+    ).first()
+    holdings = [h for h in entity.holdings.all() if h.end_date is None]
+    lodged = (
+        entity.filings.filter(
+            filing_type=Filing.FilingType.ANNUAL_RETURN, status=Filing.Status.LODGED
+        )
+        .order_by("-period_year")
+        .first()
+    )
+    payload = {
+        "nzbn": entity.nzbn,
+        "company_number": entity.company_number,
+        "legal_name": entity.name.upper(),
+        "trading_names": [],
+        "entity_type": "NZ Limited Company",
+        "entity_type_code": "LTD",
+        "entity_status": entity.get_status_display(),
+        "registration_date": entity.incorporation_date.isoformat(),
+        "gst_number": "",
+        "registered_address": ", ".join(registered.address.splitlines()) if registered else "",
+        "annual_return_month": entity.get_annual_return_month_display(),
+        "directors_count": entity.officers.filter(ceased_on__isnull=True).count(),
+        "shareholders_count": len(holdings),
+        "total_shares": sum(h.quantity() for h in holdings),
+        "companies_office_url": f"https://example.invalid/companies/{entity.company_number}",
+        "checked_at": checked_at.isoformat(),
+    }
+    if lodged:
+        month = entity.annual_return_month or today.month
+        payload["annual_return_last_filed"] = datetime.date(
+            lodged.period_year, month, 15
+        ).isoformat()
+    return payload

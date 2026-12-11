@@ -9,3 +9,9 @@ Things that are fine for development but must be done before real data goes in. 
 ## Database
 
 - [ ] **The app's production database login must not own the tables, and must not be able to drop or disable the guard triggers.** The no-delete, append-only and lodged-filing rules are database triggers. A login that owns the tables can remove them. Use two logins: an owner login used only to run migrations, and a separate app login with SELECT, INSERT and UPDATE only (no DELETE, TRUNCATE, ALTER, DROP or TRIGGER rights). (From the stage 1 review.)
+
+## n8n connection (added in stage 2)
+
+- [ ] **Set a long random `N8N_SHARED_SECRET`** (32 characters or more) in Azure and in n8n's credential store, and nowhere else. The app refuses to start in production with a short one. Agree who can rotate it and how.
+- [ ] **Rate limiting counts per server process and by the caller's network address.** That is fine on a laptop. On Azure, behind a proxy, every caller can look like the same address, and each copy of the app counts separately. Either restrict `/api/` to n8n's address at the Azure front door, or give the app a shared cache and the real caller address. Decide with Orijhan.
+- [ ] **Stored snapshots keep the raw JSON.** When the register check starts sending director residential addresses, they will be inside that raw JSON. No screen shows it, but database access and backups must be treated as holding restricted personal information from that point.

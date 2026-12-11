@@ -67,3 +67,14 @@ def can_view_audit_log(user):
 
 def can_manage_users(user):
     return Role.ADMINISTRATOR in roles_of(user)
+
+
+def can_resolve_register_mismatches(user):
+    """Accept the register's value, say Ake's record is right, deal with unmatched snapshots."""
+    return can_edit_records(user)
+
+
+def can_view_register_overview(user):
+    """Everyone who can open at least some company pages. Each sees only those companies."""
+    roles = roles_of(user)
+    return bool(roles & (ALL_COMPANY_PAGE_ROLES | {Role.CLIENT_MANAGER}))

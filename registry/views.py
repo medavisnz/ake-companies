@@ -15,6 +15,7 @@ from accounts.models import Role, User
 from audit.models import AuditLog
 from audit.services import end_record, record, save_changes, save_new
 
+from . import register
 from .forms import (
     CHILD_FORMS,
     EndForm,
@@ -223,9 +224,16 @@ def company_detail(request, pk):
                 "holding__share_class", "recorded_by"
             ).prefetch_related("holding__holders"),
             "month_changes": entity.month_changes.select_related("recorded_by"),
+            "register": _register_summary(entity),
+            "open_events": entity.events.filter(status="open"),
             "history": AuditLog.objects.filter(entity=entity)[:200],
         },
     )
+
+
+def _register_summary(entity):
+    snapshot, sections, overall = register.check(entity)
+    return {"snapshot": snapshot, "sections": sections, "overall": overall}
 
 
 def _form_page(request, form, title, entity=None, cancel_url=None, intro=""):

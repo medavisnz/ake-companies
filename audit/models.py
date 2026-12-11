@@ -9,6 +9,7 @@ ACTIONS = [
     ("archive", "Archived"),
     ("role_granted", "Role given"),
     ("role_ended", "Role removed"),
+    ("register_accepted", "Register value accepted"),
 ]
 
 

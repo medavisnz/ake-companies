@@ -64,6 +64,16 @@ FIRST_ADMIN_EMAIL = env("FIRST_ADMIN_EMAIL", "").strip().lower()
 # pages of companies they manage. Set to true to let them open every page.
 CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES = env_bool("CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES", False)
 
+# --- n8n connection ---------------------------------------------------------
+# n8n sends this secret in the X-Ake-Secret header when it posts register
+# snapshots or filing results. With no secret set, those endpoints refuse everything.
+N8N_SHARED_SECRET = env("N8N_SHARED_SECRET", "")
+if IS_PRODUCTION and N8N_SHARED_SECRET and len(N8N_SHARED_SECRET) < 32:
+    raise ImproperlyConfigured("N8N_SHARED_SECRET must be at least 32 characters in production.")
+# Requests allowed per minute from one address, and wrong-secret attempts before a lock-out.
+API_RATE_LIMIT_PER_MINUTE = int(env("API_RATE_LIMIT_PER_MINUTE", "600"))
+API_FAILED_ATTEMPTS_PER_MINUTE = int(env("API_FAILED_ATTEMPTS_PER_MINUTE", "10"))
+
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",

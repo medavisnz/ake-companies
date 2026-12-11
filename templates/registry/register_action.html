@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} – Ake Companies{% endblock %}
+{% block content %}
+<div class="crumb"><a href="{% url 'company-list' %}">Companies</a> › <a href="{% url 'company-detail' entity.pk %}">{{ entity.name }}</a> › <a href="{% url 'register-check' entity.pk %}">Register check</a> ›</div>
+<div class="page-head"><h1>{{ title }}</h1></div>
+<div class="card"><div class="card-body">
+  <p class="restricted-note">{{ intro }}</p>
+  <dl class="details">
+    <dt>Ake's record</dt><dd>{{ row.ours|default:"(nothing recorded)" }}</dd>
+    <dt>Register</dt><dd>{{ row.register|default:"(empty)" }}</dd>
+  </dl>
+  <form method="post" novalidate>{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="form-row">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="muted small">(optional)</span>{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+      {{ field.errors }}
+    </div>{% endfor %}
+    <div class="actions"><button class="btn">{{ button }}</button><a class="btn secondary" href="{% url 'register-check' entity.pk %}">Cancel</a></div>
+  </form>
+</div></div>
+{% endblock %}

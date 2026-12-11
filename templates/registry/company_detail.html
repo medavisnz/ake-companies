@@ -50,6 +50,17 @@
 </div>
 
 <div class="card">
+  <div class="card-head"><h2>Register check</h2><a class="btn secondary small" href="{% url 'register-check' entity.pk %}">Open the register check</a></div>
+  <div class="card-body">
+    {% if register.snapshot %}
+      <p style="margin-top:0">Last checked {{ register.snapshot.checked_at|nzdatetime }}.
+      {% for s in register.sections %}<span class="badge {% if s.status == 'mismatch' %}bad{% elif s.status == 'passed' %}ok{% elif s.status == 'partly' %}warn{% else %}grey{% endif %}">{{ s.title }}: {{ s.status_label }}</span> {% endfor %}</p>
+    {% else %}<p class="muted" style="margin:0">{% if entity.nzbn %}No register snapshot has been received for this company yet.{% else %}This company has no NZBN recorded, so register snapshots can't be matched to it.{% endif %}</p>{% endif %}
+    {% if open_events %}<p style="margin-bottom:0"><span class="badge warn">{{ open_events|length }} open event{{ open_events|length|pluralize }}</span> <a href="{% url 'register-check' entity.pk %}">See events</a></p>{% endif %}
+  </div>
+</div>
+
+<div class="card">
   <div class="card-head"><h2>Roles Ake holds</h2>{% if can_edit_records %}<a class="btn secondary small" href="{% url 'child-create' entity.pk 'role' %}">Add role</a>{% endif %}</div>
   <div class="card-body flush"><table>
     <thead><tr><th>Role</th><th>From</th><th>To</th><th>Reason ended</th><th>Ignition</th>{% if can_edit_records %}<th></th>{% endif %}</tr></thead><tbody>

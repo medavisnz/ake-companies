@@ -42,6 +42,7 @@ services:
       ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
       ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
       CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES: ${CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES:-false}
+      N8N_SHARED_SECRET: ${N8N_SHARED_SECRET:-development-only-not-a-secret}
 
 volumes:
   postgres-data:

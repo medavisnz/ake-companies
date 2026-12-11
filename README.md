@@ -2,7 +2,7 @@
 
 Ake Chartered Accountants' internal company secretarial tool. Private repository.
 
-**Status:** stage 1 (foundation) is built. It runs on a laptop with made-up companies. Nothing here connects to the Companies Register, files anything or holds real data.
+**Status:** stages 1 (foundation) and 2 (register sync) are built. It runs on a laptop with made-up companies. The app never calls the Companies Register: it receives register snapshots that n8n posts to it. Nothing here files anything or holds real data.
 
 - **Rules and background for anyone working on this:** `CLAUDE.md`
 - **Design:** `docs/`
@@ -79,6 +79,36 @@ You need two free programs. Both are one-off installs.
 - **Roles and permissions** checked on the server and covered by tests. Roles are given inside the app by an Administrator.
 - **Restricted personal information** (date of birth, residential address, identity details) shown only to the Administrator, Company secretarial and AML compliance officer roles, and kept out of the audit log. The audit log says which restricted field changed, without the values. The values' history is kept separately, is append-only, and is visible only to those three roles.
 - **The full database structure** from section 5 of the design, including tables for later stages.
+
+## Register check (stage 2)
+
+Ake's register check in n8n posts one **snapshot** per company to this app. The app stores every snapshot and compares the latest one with Ake's own record.
+
+- **Register check** (top menu): unmatched snapshots, companies with a mismatch, open events, and companies never checked.
+- **Each company's page** has a Register check card. Open it for the side-by-side view: Company details, Addresses, Directors, Shareholdings and Annual return, each shown as **Passed**, **Mismatch**, **Partly checked** or **Not yet available**. The register check doesn't yet supply director names, shareholders or the other two addresses, so those parts say "Not yet available" rather than Passed.
+- **On a mismatch**, an Administrator or Company secretarial user can:
+  - **Accept the register's value** – one field at a time, with a reason, recorded in the audit log. Offered only for name, company number, status, incorporation date and annual return month. Never for shares (use a share ledger entry), addresses (end the old one and add the new one) or the director and shareholding counts.
+  - **Our record is right** – opens an event to get the register corrected. The mismatch stays until a later snapshot agrees, and the event then closes itself.
+- **Events** are also opened automatically when the register changes between two snapshots and Ake's record doesn't explain the change.
+- **Unmatched snapshots** (no company with that NZBN) are kept. An Administrator or Company secretarial user can link one to an existing company, create a company from it, or ignore it with a reason.
+
+### Try it
+
+The made-up data already includes snapshots: most companies pass, four have mismatches, two snapshots are unmatched and one company has never been checked. To see a snapshot arrive the way n8n will send it, start the app, then in a second PowerShell window paste:
+
+```powershell
+cd C:\code\ake-companies
+curl.exe -X POST http://localhost:8000/api/ingest/register-snapshot -H "X-Ake-Secret: development-only-not-a-secret" -H "Content-Type: application/json" --data-binary "@fixtures/register-snapshot-example.json"
+```
+
+It replies `"status": "stored"`. Open **Kōwhai Test Holdings Limited** → **Open the register check**: the example disagrees with the made-up record on purpose, so you'll see mismatches and new events. Paste the command again and it replies `"already_stored"`. Leave out the `-H "X-Ake-Secret: ..."` part and it is refused.
+
+### For whoever builds the n8n side
+
+- `POST /api/ingest/register-snapshot`, JSON body as in `docs/data-contract.md`, one company per request.
+- Header `X-Ake-Secret` must carry the value of the app's `N8N_SHARED_SECRET` setting. Without it the reply is `401`. If the app has no secret set, every request gets `503`.
+- Replies: `201` stored, `200` already stored (same NZBN and `checked_at`), `400` can't be stored (the reply says which field), `429` slow down (default limit 600 requests a minute from one address; ten wrong secrets in a minute locks that address out for the rest of the minute).
+- The app logs the time, address and outcome of each call. It never logs the body or the secret.
 
 ### How "next return due" works
 

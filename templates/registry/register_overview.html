@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load ake %}
+{% block title %}Register check – Ake Companies{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Register check</h1>
+  <div class="muted small">{{ mismatched|length }} with a mismatch · {{ passed }} with no mismatch · {{ never_checked|length }} never checked{% if can_resolve %} · {{ unmatched|length }} unmatched snapshot{{ unmatched|length|pluralize }}{% endif %}</div></div></div>
+
+{% if can_resolve %}
+<div class="card">
+  <div class="card-head"><h2>Unmatched snapshots</h2></div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Name on the register</th><th>Company no.</th><th>NZBN</th><th>Status</th><th>Last checked</th><th>Snapshots</th><th></th></tr></thead><tbody>
+    {% for u in unmatched %}<tr>
+      <td>{{ u.snapshot.legal_name|default:"(not supplied)" }}</td><td>{{ u.snapshot.company_number|default:"–" }}</td><td>{{ u.snapshot.nzbn }}</td><td>{{ u.snapshot.entity_status|default:"–" }}</td>
+      <td class="nowrap">{{ u.snapshot.checked_at|nzdatetime }}</td><td>{{ u.count }}</td>
+      <td class="actions"><a class="btn secondary small" href="{% url 'unmatched-link' u.snapshot.nzbn %}">Link to a company</a><a class="btn secondary small" href="{% url 'unmatched-create' u.snapshot.nzbn %}">Create company</a><a class="btn secondary small" href="{% url 'unmatched-ignore' u.snapshot.nzbn %}">Ignore</a></td>
+    </tr>{% empty %}<tr><td colspan="7" class="empty">No unmatched snapshots. Every snapshot received matches a company by NZBN.</td></tr>{% endfor %}
+  </tbody></table>
+  {% if ignored %}<details style="padding:.8rem 1rem"><summary><strong>Ignored</strong> <span class="muted small">({{ ignored|length }})</span></summary>
+    <table class="small"><thead><tr><th>Name</th><th>NZBN</th><th>Ignored</th><th>By</th><th>Reason</th><th></th></tr></thead><tbody>
+    {% for i in ignored %}<tr><td>{{ i.legal_name|default:"–" }}</td><td>{{ i.nzbn }}</td><td>{{ i.ignored_on|nzdate }}</td><td>{{ i.ignored_by|default:"System" }}</td><td>{{ i.reason }}</td><td class="actions"><a class="btn secondary small" href="{% url 'ignored-end' i.pk %}">Stop ignoring</a></td></tr>{% endfor %}
+    </tbody></table></details>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>Companies with a mismatch</h2></div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Company</th><th>Client manager</th><th>What differs</th><th>Register checked</th></tr></thead><tbody>
+    {% for m in mismatched %}<tr>
+      <td><a href="{% url 'register-check' m.entity.pk %}">{{ m.entity.name }}</a></td><td>{{ m.entity.client_manager|default:"Not assigned" }}</td>
+      <td>{% for row in m.rows %}<span class="badge bad">{{ row.label }}</span> {% endfor %}</td>
+      <td class="nowrap">{{ m.snapshot.checked_at|nzdatetime }}</td>
+    </tr>{% empty %}<tr><td colspan="4" class="empty">No mismatches.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Open events</h2></div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Date</th><th>Company</th><th>Event</th><th>Details</th></tr></thead><tbody>
+    {% for e in events %}<tr><td class="nowrap">{{ e.event_date|nzdate }}</td><td><a href="{% url 'register-check' e.entity.pk %}">{{ e.entity.name }}</a></td><td>{{ e.type_label }}</td><td>{{ e.description }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">No open events.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Never checked</h2></div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Company</th><th>NZBN</th><th>Why</th></tr></thead><tbody>
+    {% for e in never_checked %}<tr><td><a href="{% url 'company-detail' e.pk %}">{{ e.name }}</a></td><td>{{ e.nzbn|default:"–" }}</td><td>{% if e.nzbn %}No snapshot received yet{% else %}No NZBN recorded{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="3" class="empty">Every company has been checked at least once.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

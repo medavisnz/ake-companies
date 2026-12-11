@@ -1,6 +1,7 @@
 import datetime
 
 import pytest
+from django.core.cache import cache
 
 from accounts.models import Role, RoleAssignment, User
 from audit.services import save_new
@@ -11,6 +12,8 @@ SECRET_ADDRESS = "42 Hidden Made-up Crescent"
 SECRET_IDENTITY = "Made-up passport ZZ998877"
 SECRET_DOB = datetime.date(1971, 3, 9)
 SECRET_STRINGS = [SECRET_ADDRESS, SECRET_IDENTITY, "09/03/1971", "1971-03-09", "ZZ998877"]
+
+TEST_SECRET = "made-up-test-secret-not-a-real-one"
 
 ALL_ROLES = [r.value for r in Role]
 EDITORS = {Role.ADMINISTRATOR.value, Role.COMPANY_SECRETARIAL.value}
@@ -23,6 +26,10 @@ def standard_settings(settings):
     settings.DEV_LOGIN_ENABLED = True
     settings.FIRST_ADMIN_EMAIL = ""
     settings.CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES = False
+    settings.N8N_SHARED_SECRET = TEST_SECRET
+    settings.API_RATE_LIMIT_PER_MINUTE = 600
+    settings.API_FAILED_ATTEMPTS_PER_MINUTE = 10
+    cache.clear()
 
 
 def make_user(name, *roles):

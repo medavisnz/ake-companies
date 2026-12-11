@@ -17,6 +17,14 @@ EDITORS = {Role.ADMINISTRATOR.value, Role.COMPANY_SECRETARIAL.value}
 RESTRICTED_VIEWERS = EDITORS | {Role.AML_OFFICER.value}
 
 
+@pytest.fixture(autouse=True)
+def standard_settings(settings):
+    """The same switches for every test, whatever the machine's environment says."""
+    settings.DEV_LOGIN_ENABLED = True
+    settings.FIRST_ADMIN_EMAIL = ""
+    settings.CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES = False
+
+
 def make_user(name, *roles):
     user = User.objects.create(username=name, email=f"{name}@example.invalid", first_name=name)
     for role in roles:

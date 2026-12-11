@@ -24,3 +24,6 @@ imports/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Built by the app
+staticfiles/

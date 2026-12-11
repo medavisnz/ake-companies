@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Audit log – Ake Companies{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Audit log</h1><div class="muted">Every change, who made it and when. Entries can't be changed or removed.</div></div></div>
+<div class="card"><div class="card-body">
+  <form method="get" class="filters">
+    <div><label for="f-q">Record contains</label><input id="f-q" name="q" value="{{ params.q }}"></div>
+    <div><label for="f-company">Company</label><select id="f-company" name="company"><option value="">All</option>{% for c in companies %}<option value="{{ c.pk }}" {% if params.company == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label for="f-user">Who</label><select id="f-user" name="user"><option value="">Anyone</option>{% for u in users %}<option value="{{ u.pk }}" {% if params.user == u.pk|stringformat:"s" %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+    <div><label for="f-action">What</label><select id="f-action" name="action"><option value="">Anything</option>{% for value, label in actions %}<option value="{{ value }}" {% if params.action == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="f-type">Record type</label><select id="f-type" name="type"><option value="">All</option>{% for t in types %}<option value="{{ t }}" {% if params.type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div><label for="f-from">From</label><input id="f-from" type="date" name="from" value="{{ params.from }}"></div>
+    <div><label for="f-to">To</label><input id="f-to" type="date" name="to" value="{{ params.to }}"></div>
+    <div class="actions"><button class="btn">Filter</button><a class="btn secondary" href="{% url 'audit-log' %}">Clear</a></div>
+  </form>
+</div></div>
+<div class="card"><div class="card-body flush">
+  {% include "audit/_entries.html" with entries=page show_company=True %}
+  <div class="pager">
+    <span>{{ page.paginator.count }} entr{{ page.paginator.count|pluralize:"y,ies" }}</span>
+    {% if page.has_previous %}<a href="?{{ querystring }}&page={{ page.previous_page_number }}">← Newer</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?{{ querystring }}&page={{ page.next_page_number }}">Older →</a>{% endif %}
+  </div>
+</div></div>
+{% endblock %}

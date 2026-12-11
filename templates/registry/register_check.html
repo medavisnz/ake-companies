@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load ake %}
+{% block title %}Register check – {{ entity.name }} – Ake Companies{% endblock %}
+{% block content %}
+<div class="crumb"><a href="{% url 'company-list' %}">Companies</a> › <a href="{% url 'company-detail' entity.pk %}">{{ entity.name }}</a> ›</div>
+<div class="page-head">
+  <div>
+    <h1>Register check</h1>
+    {% if snapshot %}<div>
+      <span class="badge {% if overall == 'mismatch' %}bad{% elif overall == 'passed' %}ok{% else %}grey{% endif %}">{% if overall == 'mismatch' %}Mismatch{% elif overall == 'passed' %}No mismatches{% else %}Not yet available{% endif %}</span>
+      <span class="muted small">Register checked {{ snapshot.checked_at|nzdatetime }} · {{ snapshot_count }} snapshot{{ snapshot_count|pluralize }} stored{% if snapshot.companies_office_url %} · <a href="{{ snapshot.companies_office_url }}" rel="noopener" target="_blank">Companies Office page</a>{% endif %}</span>
+    </div>{% endif %}
+  </div>
+</div>
+
+{% if not snapshot %}
+<div class="card"><div class="card-body">
+  {% if entity.nzbn %}<p>No register snapshot has been received for this company yet. Snapshots arrive from Ake's register check in n8n.</p>
+  {% else %}<p>This company has no NZBN recorded, so register snapshots can't be matched to it. Add the NZBN on the company's page.</p>{% endif %}
+</div></div>
+{% else %}
+<p class="small muted">Ake's record is compared with the latest register snapshot. “Partly checked” means the parts the register check supplies today agree; the rest isn't supplied yet. “Not yet available” is not a pass.</p>
+{% if snapshot.not_understood %}<p class="restricted-note">The register check sent some values the app couldn't read ({{ snapshot.not_understood|join:", " }}). They are kept in the stored snapshot and shown here as not supplied.</p>{% endif %}
+{% for section in sections %}
+<div class="card">
+  <div class="card-head"><h2>{{ section.title }}</h2><span class="badge {% if section.status == 'mismatch' %}bad{% elif section.status == 'passed' %}ok{% elif section.status == 'partly' %}warn{% else %}grey{% endif %}">{{ section.status_label }}</span></div>
+  <div class="card-body flush"><table>
+    <thead><tr><th style="width:20%">Item</th><th style="width:25%">Ake's record</th><th style="width:25%">Register</th><th>Result</th></tr></thead><tbody>
+    {% for row in section.rows %}<tr>
+      <td>{{ row.label }}</td>
+      {% if row.state == 'not_available' or row.state == 'not_supplied' %}
+        <td class="muted">{{ row.ours|default:"–" }}</td><td class="muted">–</td><td><span class="badge grey">{{ row.state_label }}</span></td>
+      {% else %}
+        <td>{{ row.ours|default:"(nothing recorded)" }}</td><td>{{ row.register|default:"(empty)" }}</td>
+        <td>
+          {% if row.state == 'match' %}<span class="badge ok">Passed</span>
+          {% elif row.state == 'not_recorded' %}<span class="badge grey">{{ row.state_label }}</span>
+          {% else %}<span class="badge bad">Mismatch</span>
+            {% if row.correction %}<div class="small">Correction of the register requested {{ row.correction.event_date|nzdate }}.</div>{% endif %}
+            {% if can_resolve %}<div class="actions" style="margin-top:.4rem">
+              {% if row.accept_field %}<a class="btn secondary small" href="{% url 'register-accept' entity.pk row.key %}">Accept the register's value</a>{% endif %}
+              {% if not row.correction %}<a class="btn secondary small" href="{% url 'register-dispute' entity.pk row.key %}">Our record is right</a>{% endif %}
+            </div>{% if not row.accept_field and row.note %}<div class="small muted" style="margin-top:.3rem">{{ row.note }}</div>{% endif %}{% endif %}
+          {% endif %}
+        </td>
+      {% endif %}
+    </tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endfor %}
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>Events</h2></div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Date</th><th>Event</th><th>Details</th><th>Status</th>{% if can_resolve %}<th></th>{% endif %}</tr></thead><tbody>
+    {% for e in events %}<tr {% if not e.is_open %}class="ended"{% endif %}>
+      <td class="nowrap">{{ e.event_date|nzdate }}</td><td>{{ e.type_label }}</td><td>{{ e.description }}</td>
+      <td>{% if e.is_open %}<span class="badge warn">Open</span>{% else %}Closed {{ e.closed_on|nzdate }}<div class="small">{{ e.close_reason }}</div>{% endif %}</td>
+      {% if can_resolve %}<td class="actions">{% if e.is_open %}<a class="btn secondary small" href="{% url 'event-close' entity.pk e.pk %}">Close</a>{% endif %}</td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="5" class="empty">No events.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

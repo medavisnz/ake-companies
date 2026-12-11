@@ -1,0 +1,20 @@
+{
+  "nzbn": "9429000000017",
+  "company_number": "9000001",
+  "legal_name": "KŌWHAI TEST HOLDINGS LIMITED",
+  "trading_names": ["Kōwhai Test"],
+  "entity_type": "NZ Limited Company",
+  "entity_type_code": "LTD",
+  "entity_status": "Registered",
+  "status_code": "50",
+  "registration_date": "2020-02-14",
+  "gst_number": "",
+  "registered_address": "C/- Example Accountants, 1 Sample Street, Testville, 0000",
+  "annual_return_month": "May",
+  "annual_return_last_filed": "2026-05-20",
+  "directors_count": 2,
+  "shareholders_count": 2,
+  "total_shares": 100,
+  "companies_office_url": "https://example.invalid/companies/9000001",
+  "checked_at": "2026-12-10T02:30:00.000Z"
+}

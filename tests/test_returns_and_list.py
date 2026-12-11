@@ -34,6 +34,24 @@ def test_once_this_years_return_is_lodged_the_next_is_next_year():
     assert (result.due, result.overdue) == (datetime.date(2027, 5, 31), False)
 
 
+def test_an_earlier_year_never_lodged_shows_as_overdue_not_this_years_date():
+    # Last lodged 2023, so 2024 is the earliest return never lodged.
+    result = next_return(entity(annual_return_month=12), 2023, TODAY)
+    assert (result.year, result.due, result.overdue) == (2024, datetime.date(2024, 12, 31), True)
+    # 2024 and 2025 are past due; 2026's isn't due until 31 December.
+    assert result.outstanding == 2
+
+
+def test_outstanding_count_includes_this_year_once_its_month_has_passed():
+    result = next_return(entity(annual_return_month=5), 2024, TODAY)
+    assert (result.year, result.overdue, result.outstanding) == (2025, True, 2)
+
+
+def test_with_no_lodged_return_on_record_it_starts_from_this_year():
+    result = next_return(entity(annual_return_month=5), None, TODAY)
+    assert (result.year, result.overdue, result.outstanding) == (2026, True, 1)
+
+
 def test_no_return_in_the_year_of_incorporation():
     new = entity(annual_return_month=3, incorporation_date=datetime.date(2026, 2, 3))
     result = next_return(new, None, TODAY)

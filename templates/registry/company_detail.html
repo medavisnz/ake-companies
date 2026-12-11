@@ -37,7 +37,7 @@
     <div class="card-body">
       <dl class="details">
         <dt>Return month</dt><dd>{{ entity.get_annual_return_month_display|default:"Not set" }}{% if entity.month_needs_checking %} <span class="badge warn">Check month</span>{% endif %}</dd>
-        <dt>Next return due</dt><dd>{% if next %}{{ next.due|nzdate }} ({{ next.year }} return){% if next.overdue %} <span class="badge bad">Overdue</span>{% endif %}{% else %}–{% endif %}</dd>
+        <dt>Next return due</dt><dd>{% if next %}{{ next.due|nzdate }} ({{ next.year }} return){% if next.overdue %} <span class="badge bad">Overdue</span>{% if next.outstanding > 1 %} <span class="small muted">{{ next.outstanding }} returns outstanding</span>{% endif %}{% endif %}{% else %}–{% endif %}</dd>
         <dt>Last return lodged</dt><dd>{{ entity.last_return_year|default:"None recorded" }}</dd>
       </dl>
       {% if entity.month_needs_checking %}<p class="small muted">December and January aren't expected as annual return months. Please check this against the register.</p>{% endif %}

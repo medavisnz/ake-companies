@@ -85,7 +85,8 @@ You need two free programs. Both are one-off installs.
 - A return is due by the end of the company's annual return month each year.
 - No return is due in the calendar year the company was incorporated.
 - Once this year's return is recorded as lodged, the next one shown is next year's.
-- If this year's month has passed with no lodged return, it shows as **Overdue**. It isn't rolled forward.
+- If a return's month has passed with no lodged return, it shows as **Overdue**. It isn't rolled forward: if an earlier year's return was never lodged, that earlier year is the one shown as Overdue, with a count of how many returns are outstanding.
+- If no lodged return is on record at all, the app starts from the current year (it can't tell what was missed before).
 - December and January can be entered as a return month but are flagged **Check month**.
 
 ## For developers (and Claude Code)

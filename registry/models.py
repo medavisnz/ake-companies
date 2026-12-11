@@ -197,8 +197,13 @@ class Person(Stamped):
     date_of_birth = models.DateField(null=True, blank=True)
     residential_address = models.TextField(blank=True)
     identity_details = models.TextField(
+        "identity check – what was sighted",
         blank=True,
-        help_text="Identity verification details, for example what was sighted and when.",
+        help_text=(
+            "Record only what was sighted (for example “NZ passport”), the date it was "
+            "sighted, and where the evidence is held. Do not enter document numbers, such "
+            "as a passport or driver licence number."
+        ),
     )
     archived_on = models.DateField(null=True, blank=True)
     archive_reason = models.TextField(blank=True)

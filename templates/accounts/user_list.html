@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Users and roles – Ake Companies{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Users and roles</h1><div class="muted">People appear here after they first sign in. Someone with no role sees nothing.</div></div></div>
+<div class="card"><div class="card-body flush"><table>
+  <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Can sign in</th><th>Last signed in</th></tr></thead>
+  <tbody>{% load ake %}{% for row in rows %}
+    <tr {% if not row.user.is_active %}class="ended"{% endif %}>
+      <td><a href="{% url 'user-detail' row.user.pk %}">{{ row.user }}</a></td>
+      <td>{{ row.user.email }}</td>
+      <td>{% for a in row.roles %}<span class="badge">{{ a.get_role_display }}</span> {% empty %}<span class="badge warn">No role yet</span>{% endfor %}</td>
+      <td>{{ row.user.is_active|yesno:"Yes,No" }}</td>
+      <td>{{ row.user.last_login|nzdatetime }}</td>
+    </tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

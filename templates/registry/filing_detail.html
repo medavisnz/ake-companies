@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load ake %}
+{% block title %}{{ filing.period_year }} annual return – {{ entity.name }} – Ake Companies{% endblock %}
+{% block content %}
+<div class="crumb"><a href="{% url 'company-list' %}">Companies</a> › <a href="{% url 'company-detail' entity.pk %}">{{ entity.name }}</a> ›</div>
+<div class="page-head">
+  <div><h1>{{ filing.period_year }} {{ filing.get_filing_type_display|lower }}</h1>
+    <div><span class="badge {% if filing.status == 'lodged' %}ok{% elif filing.status == 'failed' %}bad{% elif filing.status == 'cancelled' %}grey{% else %}warn{% endif %}">{{ filing.get_status_display }}</span>
+    {% if due %}<span class="muted small">Due {{ due|nzdate }}</span>{% endif %}</div></div>
+  {% if can_cancel %}<div class="actions"><a class="btn secondary" href="{% url 'filing-cancel' filing.pk %}">Cancel this filing</a></div>{% endif %}
+</div>
+
+{% if not files_for_company and not filing.is_finished %}<p class="restricted-note">Ake doesn't currently hold role B (files the annual return) for this company. Check Ake is meant to file this return.</p>{% endif %}
+{% if filing.status == 'lodged' %}<p class="restricted-note">This filing is lodged. It can't be changed.</p>{% endif %}
+{% if filing.status == 'failed' %}<p class="restricted-note"><strong>The last filing attempt failed:</strong> {{ filing.filing_error }} The approval still stands. File on the Companies Office website and record it as lodged manually, or request filing again.</p>{% endif %}
+{% if filing.status == 'cancelled' %}<p class="restricted-note">Cancelled {{ filing.cancelled_on|nzdate }}: {{ filing.cancel_reason }}</p>{% endif %}
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>1. Prepare</h2></div>
+    <div class="card-body">
+      <dl class="details">
+        <dt>Prepared by</dt><dd>{{ filing.prepared_by|default:"Not recorded" }}</dd>
+        <dt>Confirmation pack</dt><dd>{{ filing.get_pack_status_display }}</dd>
+        <dt>Register check</dt><dd>{% if mismatch %}<span class="badge bad">Unresolved mismatch</span>{% else %}No mismatch{% endif %} <a href="{% url 'register-check' entity.pk %}">Open</a></dd>
+      </dl>
+      {% if can_pack %}<form method="post" action="{% url 'filing-pack' filing.pk %}" class="filters" style="margin:0">{% csrf_token %}
+        <div><label for="pack">Pack status</label><select id="pack" name="pack_status">{% for value, label in pack_choices %}<option value="{{ value }}" {% if value == filing.pack_status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div><button class="btn secondary">Save</button></div></form>
+      <p class="small muted">Status only. The pack's documents are prepared outside this app for now.</p>{% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>2. Client confirmation</h2></div>
+    <div class="card-body">
+      {% if filing.client_confirmed_on %}<dl class="details">
+        <dt>Confirmed</dt><dd>{{ filing.client_confirmed_on|nzdate }}</dd>
+        <dt>How</dt><dd>{{ filing.get_client_confirmation_method_display }}</dd>
+        <dt>Recorded by</dt><dd>{{ filing.client_confirmation_recorded_by|default:"–" }}{% if filing.client_confirmed_at %} on {{ filing.client_confirmed_at|nzdatetime }}{% endif %}</dd>
+        <dt>Document</dt><dd>{% if filing.client_confirmation_link %}<a href="{{ filing.client_confirmation_link }}" rel="noopener" target="_blank">Open the document</a>{% else %}–{% endif %}</dd>
+      </dl>{% else %}<p class="muted" style="margin-top:0">Not recorded yet.</p>{% endif %}
+      {% if can_confirm %}<a class="btn" href="{% url 'filing-confirm' filing.pk %}">Record client confirmation</a>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>3. Named approval</h2></div>
+    <div class="card-body">
+      {% if filing.approver %}<dl class="details"><dt>Approved by</dt><dd>{{ filing.approver }}</dd><dt>When</dt><dd>{{ filing.approved_at|nzdatetime }}</dd></dl>
+        {% if not filing.is_finished %}<p class="small muted">The approval lapses if the company's details change before the return is lodged.</p>{% endif %}
+      {% else %}<p class="muted" style="margin-top:0">Not approved.</p>{% endif %}
+      {% if filing.status == 'confirmed' %}
+        {% if blockers %}<p><strong>Can't be approved yet:</strong></p><ul>{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+        {% elif show_approve and my_blockers %}<ul>{% for b in my_blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+        {% elif show_approve %}<form method="post" action="{% url 'filing-approve' filing.pk %}">{% csrf_token %}<p>By approving, you confirm that this {{ filing.period_year }} annual return for <strong>{{ entity.name }}</strong> may be filed. Your name and the time are recorded.</p><button class="btn">Approve this filing</button></form>
+        {% else %}<p class="small muted">Waiting for a person with the Approver role. The approver can't be the person who prepared the filing.</p>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>4. Lodgement</h2></div>
+    <div class="card-body">
+      {% if filing.status == 'lodged' %}<dl class="details">
+        <dt>How</dt><dd>{{ filing.get_lodgement_method_display|default:"Not recorded" }}</dd>
+        <dt>Date lodged</dt><dd>{{ filing.lodged_date|nzdate }}</dd>
+        <dt>Lodged by</dt><dd>{{ filing.lodged_by_label|default:"Not recorded" }}</dd>
+        <dt>Reference</dt><dd>{{ filing.mbie_reference|default:"–" }}</dd>
+        <dt>Fee</dt><dd>{% if filing.fee is not None %}${{ filing.fee }}{% else %}–{% endif %}</dd>
+        <dt>Evidence</dt><dd>{% if filing.evidence_link %}<a href="{{ filing.evidence_link }}" rel="noopener" target="_blank">Open the evidence</a>{% else %}–{% endif %}</dd>
+        <dt>Recorded by</dt><dd>{{ filing.lodgement_recorded_by|default:"–" }}</dd>
+      </dl>
+      {% elif filing.status == 'filing_requested' %}
+        <p style="margin-top:0">Filing requested {{ filing.filing_requested_at|nzdatetime }} by {{ filing.filing_requested_by }}. Waiting for the result.</p>
+        {% if can_simulate %}<p class="restricted-note">Development simulation. Nothing was sent anywhere. Choose a made-up result:</p>
+        <form method="post" action="{% url 'filing-simulate' filing.pk %}" class="actions">{% csrf_token %}<button class="btn secondary" name="outcome" value="lodged">Simulate: lodged</button><button class="btn secondary" name="outcome" value="failed">Simulate: failed</button></form>{% endif %}
+      {% elif filing.status == 'cancelled' %}<p class="muted" style="margin:0">Not lodged.</p>
+      {% else %}
+        {% if can_lodge %}<p style="margin-top:0">File the return on the Companies Office website, then record it here.</p>
+          <div class="actions"><a class="btn" href="{% url 'filing-lodge-manual' filing.pk %}">Record as lodged manually</a>
+          <form method="post" action="{% url 'filing-request' filing.pk %}">{% csrf_token %}<button class="btn secondary">Request filing{% if simulation_on %} (simulation){% endif %}</button></form></div>
+          {% if not simulation_on %}<p class="small muted">The filing connection isn't set up yet, so “Request filing” will refuse.</p>{% endif %}
+        {% else %}<p class="muted" style="margin-top:0">Not lodged. A return Ake files needs the named approval first.</p>{% endif %}
+        {% if can_outside %}<p style="margin-bottom:0"><a href="{% url 'filing-lodged-outside' filing.pk %}">Someone else filed it? Record as filed outside Ake</a></p>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>History of this filing</h2></div>
+  <div class="card-body flush">{% include "audit/_entries.html" with entries=history %}</div>
+</div>
+{% endblock %}

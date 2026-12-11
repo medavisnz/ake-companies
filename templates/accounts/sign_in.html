@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Sign in – Ake Companies{% endblock %}
+{% block content %}
+<div class="signin">
+  <h1>Sign in</h1>
+  {% if entra_enabled %}
+    <p>Use your Ake Microsoft 365 account.</p>
+    <a class="btn" href="{% url 'oidc_authentication_init' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in with Microsoft 365</a>
+  {% elif not dev_login_enabled %}
+    <p>Microsoft 365 sign-in hasn't been switched on yet. See <code>docs/entra-id-setup.md</code>.</p>
+  {% endif %}
+  {% if dev_login_enabled %}
+    <div class="card" style="margin-top:1.5rem">
+      <div class="card-head"><h2>Development sign-in</h2></div>
+      <div class="card-body">
+        <p class="small muted">Test users, one per role. This box only appears on a development copy.</p>
+        {% for dev_user in dev_users %}
+          <form method="post" action="{% url 'dev-login' %}">{% csrf_token %}
+            <input type="hidden" name="user_id" value="{{ dev_user.pk }}">
+            <button class="btn secondary">{{ dev_user }}</button>
+          </form>
+        {% empty %}
+          <p>No test users yet. Run the seed command (see the README).</p>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

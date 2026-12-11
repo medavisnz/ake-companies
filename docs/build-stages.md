@@ -22,7 +22,7 @@ From section 11 of the design doc, split by who does what. **Claude Code builds 
 6. **Audit log:** every change recorded with who, when, before and after. A screen to view and filter it. No way to change or remove entries.
 7. **No hard deletes** anywhere. Ending or archiving asks for a date and a reason.
 8. **Permissions:** each role sees and does only what the roles table allows. Restricted personal fields are hidden from other roles and absent from logs. Tests prove both.
-9. **Seed command** that loads about 20 made-up companies covering every mix of roles A, B and C, both offices and all twelve return months.
+9. **Seed command** that loads about 20 made-up companies covering every mix of roles A, B and C, both offices, and return months February to November only. December and January are allowed in the data but flagged for checking.
 10. **Database structure** for the full data model in design section 5 is created now, even where stage 1 has no screen for a table, so later stages don't need a rebuild. Where a table's detail is uncertain, keep it minimal and note it.
 11. **Tests pass** in GitHub Actions. Linting is clean.
 12. **No secrets and no real data** in the repository.

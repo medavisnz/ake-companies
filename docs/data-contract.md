@@ -7,6 +7,8 @@
 - n8n reads a company from the Companies Register (MBIE) and **posts a snapshot** to this app. The app never calls MBIE itself.
 - Endpoint (stage 2): `POST /api/ingest/register-snapshot`
 - Authentication: a shared secret in a request header, read from an environment variable. Reject anything without it. Rate-limit and log attempts (without logging the body).
+  - **As built (stage 2):** header `X-Ake-Secret`, value from the app's `N8N_SHARED_SECRET` environment variable. Replies: `201` stored, `200` already stored, `400` can't be stored, `401` missing or wrong secret, `429` too many requests, `503` no secret configured on the app.
+  - Only `nzbn` (13 digits) and `checked_at` are required. A value the app can't read (for example a month name it doesn't know) is kept in the raw JSON, treated as not supplied, and named in the reply under `fields_not_understood`.
 - One company per request. JSON body as below.
 - **Idempotent:** the same `nzbn` and `checked_at` posted twice is stored once.
 - **Store the raw JSON** as received, as well as the parsed fields, so nothing is lost when the shape grows.
@@ -53,6 +55,21 @@ Compare the latest snapshot with Ake's own record, section by section: company d
 
 A change between two snapshots that Ake's records don't explain opens an event for the company secretarial role to review.
 
+**As built (stage 2):**
+
+- A fourth result, **Partly checked**, is used where the supplied part of a section agrees and the rest isn't supplied yet (addresses, directors, shareholdings).
+- Names and addresses are compared ignoring capitals, punctuation and spacing.
+- `shareholders_count` is compared with the number of current shareholdings in Ake's record (a joint holding counts once). **To confirm** against what the register check actually counts.
+- `annual_return_last_filed` is compared by year with Ake's latest lodged return. If Ake holds no lodged return at all, it is shown as "nothing recorded to compare", not as a mismatch.
+- A snapshot whose NZBN matches no company is stored and listed for Company secretarial to link, create a company from, or ignore with a reason.
+
 ## Filing hand-off (stage 3, for information)
 
 After a named approval is recorded, the app will ask n8n to file. The app sends the filing's ID and nothing personal; n8n reads what it needs, files, and posts the result back (MBIE reference, fee, time, or the error). In this repository that call is a stub until the n8n side exists.
+
+**As built (stage 3):**
+
+- The request side is a stub. "Request filing" refuses with "the filing connection isn't set up" unless the development-only simulation is switched on, and even then nothing is sent anywhere.
+- Results: `POST /api/filing-result`, same `X-Ake-Secret` header and rate limits as the snapshot endpoint. Body `{"filing_id": 12, "outcome": "lodged", "mbie_reference": "...", "fee": "0.00", "lodged_at": "<ISO 8601>"}` or `{"filing_id": 12, "outcome": "failed", "error": "..."}`.
+- Replies: `200` recorded (or already recorded, when the same lodged result is sent twice), `400` body not understood, `404` no such filing, `409` no filing request is waiting on that filing.
+- Still to design with the n8n work: how n8n reads what it needs for a filing ID, and how the request is sent.

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load ake %}
+{% block title %}{{ entity.name }} – Ake Companies{% endblock %}
+{% block content %}
+<div class="crumb"><a href="{% url 'company-list' %}">Companies</a> ›</div>
+<div class="page-head">
+  <div>
+    <h1>{{ entity.name }}</h1>
+    <div>{% for r in current_roles %}<span class="badge role">{{ r }}</span> {% endfor %}
+      <span class="badge">{{ entity.get_status_display }}</span>
+      {% if entity.is_archived %}<span class="badge grey">Archived {{ entity.archived_on|nzdate }}</span>{% endif %}</div>
+  </div>
+  {% if can_edit_records %}<div class="actions">
+    <a class="btn" href="{% url 'company-edit' entity.pk %}">Edit details</a>
+    {% if not entity.is_archived %}<a class="btn secondary" href="{% url 'company-archive' entity.pk %}">Archive</a>{% endif %}
+  </div>{% endif %}
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>Details</h2></div>
+    <div class="card-body"><dl class="details">
+      <dt>Company number</dt><dd>{{ entity.company_number|default:"–" }}</dd>
+      <dt>NZBN</dt><dd>{{ entity.nzbn|default:"–" }}</dd>
+      <dt>Type</dt><dd>{{ entity.get_entity_type_display }}</dd>
+      <dt>Status</dt><dd>{{ entity.get_status_display }}</dd>
+      <dt>Incorporated</dt><dd>{{ entity.incorporation_date|nzdate }}</dd>
+      <dt>Office</dt><dd>{{ entity.get_office_display }}</dd>
+      <dt>Client manager</dt><dd>{{ entity.client_manager|default:"Not assigned" }}</dd>
+      <dt>FYI client link</dt><dd>{% if entity.fyi_client_link %}<a href="{{ entity.fyi_client_link }}" rel="noopener" target="_blank">Open in FYI</a>{% else %}–{% endif %}</dd>
+      {% if entity.notes %}<dt>Notes</dt><dd>{{ entity.notes|linebreaksbr }}</dd>{% endif %}
+      {% if entity.is_archived %}<dt>Archive reason</dt><dd>{{ entity.archive_reason }}</dd>{% endif %}
+    </dl></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Annual return</h2></div>
+    <div class="card-body">
+      <dl class="details">
+        <dt>Return month</dt><dd>{{ entity.get_annual_return_month_display|default:"Not set" }}{% if entity.month_needs_checking %} <span class="badge warn">Check month</span>{% endif %}</dd>
+        <dt>Next return due</dt><dd>{% if next %}{{ next.due|nzdate }} ({{ next.year }} return){% if next.overdue %} <span class="badge bad">Overdue</span>{% endif %}{% else %}–{% endif %}</dd>
+        <dt>Last return lodged</dt><dd>{{ entity.last_return_year|default:"None recorded" }}</dd>
+      </dl>
+      {% if entity.month_needs_checking %}<p class="small muted">December and January aren't expected as annual return months. Please check this against the register.</p>{% endif %}
+      {% if month_changes %}<p class="small" style="margin-bottom:.3rem"><strong>History of the return month</strong></p>
+      <table class="small"><tbody>{% for c in month_changes %}
+        <tr><td class="nowrap">{{ c.changed_on|nzdate }}</td><td>{{ c.get_previous_month_display|default:"Not set" }} → {{ c.get_new_month_display|default:"Not set" }}</td><td>{{ c.reason }}</td><td>{{ c.recorded_by|default:"System" }}</td></tr>
+      {% endfor %}</tbody></table>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Roles Ake holds</h2>{% if can_edit_records %}<a class="btn secondary small" href="{% url 'child-create' entity.pk 'role' %}">Add role</a>{% endif %}</div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Role</th><th>From</th><th>To</th><th>Reason ended</th><th>Ignition</th>{% if can_edit_records %}<th></th>{% endif %}</tr></thead><tbody>
+    {% for r in roles %}<tr {% if r.end_date %}class="ended"{% endif %}>
+      <td>{{ r.get_role_display }}</td><td>{{ r.start_date|nzdate }}</td><td>{{ r.end_date|nzdate }}</td><td>{{ r.end_reason }}</td>
+      <td>{% if r.ignition_service_link %}<a href="{{ r.ignition_service_link }}" rel="noopener" target="_blank">Service</a>{% else %}–{% endif %}</td>
+      {% if can_edit_records %}<td class="actions"><a class="btn secondary small" href="{% url 'child-edit' entity.pk 'role' r.pk %}">Edit</a>{% if not r.end_date %}<a class="btn secondary small" href="{% url 'child-end' entity.pk 'role' r.pk %}">End</a>{% endif %}</td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="6" class="empty">No roles recorded.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Addresses</h2>{% if can_edit_records %}<a class="btn secondary small" href="{% url 'child-create' entity.pk 'address' %}">Add address</a>{% endif %}</div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Type</th><th>Address</th><th>Ake's address?</th><th>From</th><th>To</th><th>Reason ended</th>{% if can_edit_records %}<th></th>{% endif %}</tr></thead><tbody>
+    {% for a in addresses %}<tr {% if a.effective_to %}class="ended"{% endif %}>
+      <td>{{ a.get_address_type_display }}</td><td>{{ a.address|linebreaksbr }}</td>
+      <td>{% if a.is_ake_address %}<span class="badge ok">Ake address</span>{% else %}No{% endif %}</td>
+      <td>{{ a.effective_from|nzdate }}</td><td>{{ a.effective_to|nzdate }}</td><td>{{ a.end_reason }}</td>
+      {% if can_edit_records %}<td class="actions"><a class="btn secondary small" href="{% url 'child-edit' entity.pk 'address' a.pk %}">Edit</a>{% if not a.effective_to %}<a class="btn secondary small" href="{% url 'child-end' entity.pk 'address' a.pk %}">End</a>{% endif %}</td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="7" class="empty">No addresses recorded.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Officers</h2>{% if can_edit_records %}<div class="actions"><a class="btn secondary small" href="{% url 'person-create' %}?next={% url 'child-create' entity.pk 'officer' %}">New person</a><a class="btn secondary small" href="{% url 'child-create' entity.pk 'officer' %}">Add officer</a></div>{% endif %}</div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Name</th><th>Position</th><th>Appointed</th><th>Ceased</th><th>Reason ended</th><th>Consent</th>{% if can_edit_records %}<th></th>{% endif %}</tr></thead><tbody>
+    {% for o in officers %}<tr {% if o.ceased_on %}class="ended"{% endif %}>
+      <td>{% if can_see_restricted_info %}<a href="{% url 'person-detail' o.person.pk %}">{{ o.person }}</a>{% else %}{{ o.person }}{% endif %}</td>
+      <td>{{ o.get_officer_type_display }}</td><td>{{ o.appointed_on|nzdate }}</td><td>{{ o.ceased_on|nzdate }}</td><td>{{ o.end_reason }}</td>
+      <td>{% if o.consent_document_link %}<a href="{{ o.consent_document_link }}" rel="noopener" target="_blank">Consent</a>{% else %}–{% endif %}</td>
+      {% if can_edit_records %}<td class="actions"><a class="btn secondary small" href="{% url 'child-edit' entity.pk 'officer' o.pk %}">Edit</a>{% if not o.ceased_on %}<a class="btn secondary small" href="{% url 'child-end' entity.pk 'officer' o.pk %}">End</a>{% endif %}</td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="7" class="empty">No officers recorded.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Shareholdings <span class="muted small">· {{ total_shares }} shares on issue</span></h2>
+    {% if can_edit_records %}<div class="actions"><a class="btn secondary small" href="{% url 'child-create' entity.pk 'share-class' %}">Add share class</a><a class="btn secondary small" href="{% url 'holding-create' entity.pk %}">Add holding</a><a class="btn secondary small" href="{% url 'share-transaction-create' entity.pk %}">Add ledger entry</a></div>{% endif %}</div>
+  <div class="card-body flush"><table>
+    <thead><tr><th>Holder</th><th>Share class</th><th class="num">Shares</th><th>From</th><th>To</th><th>Reason ended</th>{% if can_edit_records %}<th></th>{% endif %}</tr></thead><tbody>
+    {% for h in holdings %}<tr {% if h.end_date %}class="ended"{% endif %}>
+      <td>{% for p in h.holders.all %}{% if can_see_restricted_info %}<a href="{% url 'person-detail' p.pk %}">{{ p }}</a>{% else %}{{ p }}{% endif %}{% if not forloop.last %} and {% endif %}{% endfor %}</td>
+      <td>{{ h.share_class.name }}</td><td class="num">{{ h.quantity }}</td><td>{{ h.start_date|nzdate }}</td><td>{{ h.end_date|nzdate }}</td><td>{{ h.end_reason }}</td>
+      {% if can_edit_records %}<td class="actions">{% if not h.end_date %}<a class="btn secondary small" href="{% url 'child-end' entity.pk 'holding' h.pk %}">End</a>{% endif %}</td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="7" class="empty">No shareholdings recorded.</td></tr>{% endfor %}
+  </tbody></table>
+  {% if ledger %}<details style="padding:.8rem 1rem"><summary><strong>Share ledger</strong> <span class="muted small">(entries can't be changed; corrections are new entries)</span></summary>
+  <table class="small"><thead><tr><th>Date</th><th>Entry</th><th>Holding</th><th class="num">Shares</th><th>Notes</th><th>Recorded by</th></tr></thead><tbody>
+    {% for t in ledger %}<tr><td>{{ t.transaction_date|nzdate }}</td><td>{{ t.get_transaction_type_display }}</td><td>{{ t.holding.holder_names }} ({{ t.holding.share_class.name }})</td><td class="num">{{ t.signed_quantity }}</td><td>{{ t.notes }}</td><td>{{ t.recorded_by|default:"System" }}</td></tr>{% endfor %}
+  </tbody></table></details>{% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Audit history</h2></div>
+  <div class="card-body flush">{% include "audit/_entries.html" with entries=history %}</div>
+</div>
+{% endblock %}

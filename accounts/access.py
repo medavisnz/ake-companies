@@ -1,0 +1,69 @@
+"""Who can see and do what. Every view checks these on the server.
+
+To change a rule, change it here; the pages and the tests both read from this file.
+"""
+
+from django.conf import settings
+
+from .models import Role
+
+EDIT_ROLES = {Role.ADMINISTRATOR, Role.COMPANY_SECRETARIAL}
+RESTRICTED_INFO_ROLES = {Role.ADMINISTRATOR, Role.COMPANY_SECRETARIAL, Role.AML_OFFICER}
+# Roles that can open any company page.
+ALL_COMPANY_PAGE_ROLES = {
+    Role.ADMINISTRATOR,
+    Role.COMPANY_SECRETARIAL,
+    Role.APPROVER,
+    Role.AML_OFFICER,
+}
+AUDIT_LOG_ROLES = {
+    Role.ADMINISTRATOR,
+    Role.COMPANY_SECRETARIAL,
+    Role.APPROVER,
+    Role.AML_OFFICER,
+}
+
+
+def roles_of(user):
+    if not getattr(user, "is_authenticated", False) or not user.is_active:
+        return frozenset()
+    return user.active_roles()
+
+
+def has_any_role(user):
+    return bool(roles_of(user))
+
+
+def can_view_company_list(user):
+    """Every role sees the full company list and due dates."""
+    return has_any_role(user)
+
+
+def can_open_any_company(user):
+    roles = roles_of(user)
+    if roles & ALL_COMPANY_PAGE_ROLES:
+        return True
+    return bool(settings.CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES and Role.CLIENT_MANAGER in roles)
+
+
+def can_open_company(user, entity):
+    """Client managers open only the companies they manage. Read-only sees the list only."""
+    if can_open_any_company(user):
+        return True
+    return Role.CLIENT_MANAGER in roles_of(user) and entity.client_manager_id == user.pk
+
+
+def can_edit_records(user):
+    return bool(roles_of(user) & EDIT_ROLES)
+
+
+def can_see_restricted_info(user):
+    return bool(roles_of(user) & RESTRICTED_INFO_ROLES)
+
+
+def can_view_audit_log(user):
+    return bool(roles_of(user) & AUDIT_LOG_ROLES)
+
+
+def can_manage_users(user):
+    return Role.ADMINISTRATOR in roles_of(user)

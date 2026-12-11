@@ -1,0 +1,47 @@
+# Runs Ake Companies on a laptop:  docker compose up --build
+# Then open http://localhost:8000
+#
+# The values below are development-only defaults, not secrets. To change any of
+# them, copy .env.example to .env and edit that file.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-ake_companies}
+      POSTGRES_USER: ${DATABASE_USER:-ake}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-development-only-not-a-secret}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-ake} -d ${DATABASE_NAME:-ake_companies}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-development-only-not-a-secret}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DATABASE_NAME: ${DATABASE_NAME:-ake_companies}
+      DATABASE_USER: ${DATABASE_USER:-ake}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-development-only-not-a-secret}
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      DEV_LOGIN_ENABLED: ${DEV_LOGIN_ENABLED:-true}
+      FIRST_ADMIN_EMAIL: ${FIRST_ADMIN_EMAIL:-}
+      ENTRA_ENABLED: ${ENTRA_ENABLED:-false}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
+      CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES: ${CLIENT_MANAGERS_SEE_ALL_COMPANY_PAGES:-false}
+
+volumes:
+  postgres-data:

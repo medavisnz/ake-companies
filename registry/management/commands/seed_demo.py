@@ -1,0 +1,210 @@
+"""Load made-up test users and about 20 made-up companies.
+
+Everything here is invented. No real company, person or address is used.
+Safe to run more than once: it skips anything already loaded.
+"""
+
+import datetime
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.utils import timezone
+
+from accounts.models import Role, User
+from accounts.services import grant_role
+from audit.services import end_record, record, save_new
+from registry.models import (
+    Address,
+    AnnualReturnMonthChange,
+    Entity,
+    EntityRole,
+    Filing,
+    Holding,
+    HoldingHolder,
+    Officer,
+    Person,
+    ShareClass,
+    ShareTransaction,
+)
+
+DOMAIN = "example.invalid"
+DEV_USERS = [
+    ("admin", "Test", "Administrator", [Role.ADMINISTRATOR]),
+    ("cosec", "Test", "Company Secretarial", [Role.COMPANY_SECRETARIAL]),
+    ("manager.whk", "Test", "Client Manager (Whakatāne)", [Role.CLIENT_MANAGER]),
+    ("manager.krea", "Test", "Client Manager (KREA)", [Role.CLIENT_MANAGER]),
+    ("approver", "Test", "Approver", [Role.APPROVER]),
+    ("aml", "Test", "AML Officer", [Role.AML_OFFICER]),
+    ("readonly", "Test", "Read-only", [Role.READ_ONLY]),
+    ("norole", "Test", "No Role Yet", []),
+]
+
+NAMES = [
+    "Kōwhai", "Pōhutukawa", "Tōtara", "Rimu", "Kauri", "Mānuka", "Harakeke", "Tūī",
+    "Kererū", "Pīwakawaka", "Kōtuku", "Ruru", "Weka", "Takahē", "Kākāpō", "Whio",
+    "Pūkeko", "Tīeke", "Korimako", "Hoiho",
+]  # fmt: skip
+SUFFIXES = ["Holdings", "Trading", "Properties", "Farms", "Builders"]
+# Every mix of roles A, B and C, including none.
+ROLE_MIXES = ["A", "B", "C", "AB", "AC", "BC", "ABC", ""]
+# February to November only. December and January aren't seeded.
+MONTHS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+MADE_UP_AKE_ADDRESS = "Ake office (made-up address)\n1 Sample Street\nTestville 0000"
+
+
+class Command(BaseCommand):
+    help = "Load made-up test users and companies for development."
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        if settings.IS_PRODUCTION:
+            raise CommandError("The seed command doesn't run in production.")
+        users = self._users()
+        created = self._companies(users)
+        self.stdout.write(self.style.SUCCESS(f"Seed complete. {created} companies added."))
+
+    def _users(self):
+        users = {}
+        for username, first, last, roles in DEV_USERS:
+            user, _ = User.objects.get_or_create(
+                username=f"dev.{username}",
+                defaults={
+                    "first_name": first,
+                    "last_name": last,
+                    "email": f"{username}@{DOMAIN}",
+                    "is_dev_user": True,
+                },
+            )
+            if user.has_usable_password():
+                user.set_unusable_password()
+                user.save(update_fields=["password"])
+            for role in roles:
+                grant_role(user, role, actor=None, reason="Seeded development user.")
+            users[username] = user
+        return users
+
+    def _companies(self, users):
+        today = timezone.localdate()
+        created = 0
+        for i, name in enumerate(NAMES):
+            number = str(9000001 + i)
+            if Entity.objects.filter(company_number=number).exists():
+                continue
+            created += 1
+            krea = i % 2 == 1
+            month = MONTHS[i % len(MONTHS)]
+            mix = ROLE_MIXES[i % len(ROLE_MIXES)]
+            incorporated = datetime.date(2012 + i % 10, (i % 12) + 1, 10 + i % 15)
+            if i == 13:  # one incorporated this year: no return due until next year
+                incorporated = datetime.date(today.year, 2, 3)
+            manager = None if i % 7 == 6 else users["manager.krea" if krea else "manager.whk"]
+            entity = save_new(
+                None,
+                Entity(
+                    name=f"{name} Test {SUFFIXES[i % len(SUFFIXES)]} Limited",
+                    company_number=number,
+                    nzbn=f"94290000{i + 17:05d}",
+                    status=Entity.Status.REMOVED if i == 17 else Entity.Status.REGISTERED,
+                    incorporation_date=incorporated,
+                    annual_return_month=month,
+                    office=Entity.Office.KREA if krea else Entity.Office.WHAKATANE,
+                    client_manager=manager,
+                    notes="Made-up company for testing.",
+                ),
+            )
+            AnnualReturnMonthChange.objects.create(
+                entity=entity, new_month=month, reason="Seeded made-up data."
+            )
+            start = incorporated + datetime.timedelta(days=30)
+            for letter in mix:
+                save_new(None, EntityRole(entity=entity, role=letter, start_date=start))
+            if i == 7:  # a company with no current role, but one that has ended
+                save_new(
+                    None,
+                    EntityRole(
+                        entity=entity,
+                        role="B",
+                        start_date=start,
+                        end_date=start + datetime.timedelta(days=700),
+                        end_reason="Client moved its filing in-house (made-up).",
+                    ),
+                )
+            self._addresses(entity, start, is_ake="A" in mix)
+            self._people_and_shares(entity, i, start)
+            # Most returns are lodged for the current year; a few are left overdue.
+            lodged_year = today.year if (month < today.month and i % 6 != 4) else today.year - 1
+            if lodged_year > incorporated.year:
+                save_new(
+                    None,
+                    Filing(
+                        entity=entity,
+                        filing_type=Filing.FilingType.ANNUAL_RETURN,
+                        period_year=lodged_year,
+                        status=Filing.Status.LODGED,
+                        lodged_at=timezone.make_aware(
+                            datetime.datetime(lodged_year, month, 15, 10, 0)
+                        ),
+                        mbie_reference=f"TEST-{number}-{lodged_year}",
+                        notes="Made-up filing.",
+                    ),
+                )
+            if i == 19:
+                entity.archived_on = today
+                entity.archive_reason = "No longer a client (made-up)."
+                end_record(None, entity, entity.archive_reason, action="archive")
+        return created
+
+    def _addresses(self, entity, start, is_ake):
+        own = f"{entity.pk} Example Road\nTestville 0000"
+        for address_type in Address.AddressType.values:
+            use_ake = is_ake and address_type != Address.AddressType.ADDRESS_FOR_RECORDS
+            save_new(
+                None,
+                Address(
+                    entity=entity,
+                    address_type=address_type,
+                    address=MADE_UP_AKE_ADDRESS if use_ake else own,
+                    is_ake_address=use_ake,
+                    effective_from=start,
+                ),
+            )
+
+    def _people_and_shares(self, entity, i, start):
+        first_word = entity.name.split()[0]
+        people = []
+        for n, label in enumerate(["One", "Two"][: 1 + i % 2]):
+            person = save_new(
+                None,
+                Person(
+                    full_name=f"{first_word} Test Director {label}",
+                    email=f"director{n + 1}.{entity.company_number}@{DOMAIN}",
+                    date_of_birth=datetime.date(1960 + (i * 3 + n) % 35, 1 + (i + n) % 12, 1 + i),
+                    residential_address=f"{10 + i + n} Made-up Lane\nTestville 0000",
+                    identity_details="Made-up identity check for testing.",
+                ),
+            )
+            people.append(person)
+            save_new(None, Officer(entity=entity, person=person, appointed_on=start))
+        share_class = save_new(None, ShareClass(entity=entity, name="Ordinary"))
+        per_holder = 100 // len(people)
+        for person in people:
+            holding = Holding(entity=entity, share_class=share_class, start_date=start)
+            holding.save()
+            HoldingHolder.objects.create(holding=holding, person=person)
+            record(None, "create", holding, {}, {"Holders": holding.holder_names()})
+            save_new(
+                None,
+                ShareTransaction(
+                    entity=entity,
+                    holding=holding,
+                    # Some companies start from an opening balance, others from the issue.
+                    transaction_type=(
+                        ShareTransaction.Type.OPENING_BALANCE
+                        if i % 3 == 0
+                        else ShareTransaction.Type.ISSUE
+                    ),
+                    quantity=per_holder,
+                    transaction_date=start,
+                ),
+            )

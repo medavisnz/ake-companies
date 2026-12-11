@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} – Ake Companies{% endblock %}
+{% block content %}
+{% if entity %}<div class="crumb"><a href="{% url 'company-list' %}">Companies</a> › <a href="{% url 'company-detail' entity.pk %}">{{ entity.name }}</a> ›</div>{% endif %}
+<div class="page-head"><h1>{{ title }}</h1></div>
+<div class="card"><div class="card-body">
+  {% if intro %}<p class="restricted-note">{{ intro }}</p>{% endif %}
+  <form method="post" novalidate>{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="form-row">
+        {% if field.field.widget.input_type == "checkbox" %}
+          <label>{{ field }} {{ field.label }}</label>
+        {% else %}
+          <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="muted small">(optional)</span>{% endif %}</label>
+          {{ field }}
+        {% endif %}
+        {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="actions">
+      <button class="btn">Save</button>
+      <a class="btn secondary" href="{% if entity %}{% url 'company-detail' entity.pk %}{% else %}{{ cancel_url|default:'/' }}{% endif %}">Cancel</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

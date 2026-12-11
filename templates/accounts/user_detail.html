@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load ake %}
+{% block title %}{{ person }} – Ake Companies{% endblock %}
+{% block content %}
+<div class="crumb"><a href="{% url 'user-list' %}">Users and roles</a> ›</div>
+<div class="page-head"><div><h1>{{ person }}</h1><div class="muted">{{ person.email }}{% if not person.is_active %} · <span class="badge bad">Sign-in switched off</span>{% endif %}</div></div></div>
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>Roles held now</h2></div>
+    <div class="card-body flush"><table><tbody>
+      {% for a in current %}
+      <tr><td><strong>{{ a.get_role_display }}</strong><div class="small muted">Given {{ a.granted_at|nzdatetime }}{% if a.granted_by %} by {{ a.granted_by }}{% endif %}</div></td>
+        <td><form method="post" class="filters">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="assignment_id" value="{{ a.pk }}">
+          <input name="reason" placeholder="Reason for removing" required><button class="btn secondary small">Remove role</button></form></td></tr>
+      {% empty %}<tr><td class="empty">No role. This person sees nothing until they are given one.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Give a role</h2></div>
+    <div class="card-body">
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="grant">
+        {% for field in grant_form %}<div class="form-row"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+        <button class="btn">Give role</button>
+      </form>
+    </div>
+  </div>
+</div>
+<div class="card">
+  <div class="card-head"><h2>Sign-in</h2></div>
+  <div class="card-body">
+    <form method="post" class="filters">{% csrf_token %}
+      <input type="hidden" name="action" value="{{ person.is_active|yesno:'deactivate,reactivate' }}">
+      <div><label>Reason</label><input name="reason" required></div>
+      <button class="btn secondary">{{ person.is_active|yesno:"Switch off sign-in,Switch sign-in back on" }}</button>
+    </form>
+    <p class="small muted">Users are never deleted. Switching off sign-in keeps their history.</p>
+  </div>
+</div>
+{% if past %}<div class="card"><div class="card-head"><h2>Roles held before</h2></div><div class="card-body flush"><table>
+  <thead><tr><th>Role</th><th>Given</th><th>Removed</th><th>By</th><th>Reason</th></tr></thead><tbody>
+  {% for a in past %}<tr class="ended"><td>{{ a.get_role_display }}</td><td>{{ a.granted_at|nzdatetime }}</td><td>{{ a.ended_at|nzdatetime }}</td><td>{{ a.ended_by|default:"–" }}</td><td>{{ a.end_reason }}</td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+<div class="card"><div class="card-head"><h2>History</h2></div><div class="card-body flush">{% include "audit/_entries.html" with entries=history %}</div></div>
+{% endblock %}
